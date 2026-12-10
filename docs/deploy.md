@@ -1,5 +1,7 @@
 # Деплой
 
+> Подробная пошаговая инструкция для чистого VPS: [vps-deployment.md](vps-deployment.md).
+
 ## Требования
 
 - VPS с Linux, Docker Engine 24+ и Docker Compose v2.

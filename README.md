@@ -140,6 +140,7 @@ CI: `.github/workflows/ci.yml` (backend, frontend, миграции, Docker).
 ## Документация
 
 - [Деплой](docs/deploy.md)
+- [Пошаговое развёртывание на VPS](docs/vps-deployment.md)
 - [Эксплуатация](docs/operations.md)
 - [Приватность и данные](docs/privacy.md)
 - [Гайд владельца](docs/user-guide.md)
