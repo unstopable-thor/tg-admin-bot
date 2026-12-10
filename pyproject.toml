@@ -22,6 +22,7 @@ dependencies = [
   "httpx>=0.28",
   "openai>=1.60",
   "croniter>=3.0",
+  "feedparser>=6",
   "qdrant-client>=1.13",
   "telethon>=1.40",
   "cryptography>=42",

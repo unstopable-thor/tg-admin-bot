@@ -89,3 +89,41 @@ async def test_ai_usage_hint_is_html_escaped(settings: Settings):
     await cmd_ai(message, bot, None, None, app_settings, chat, chat_settings, User(id=1, tg_id=10))
     assert len(bot.calls) == 1
     assert "&lt;вопрос&gt;" in bot.calls[0].text
+
+
+@pytest.mark.asyncio
+async def test_reply_to_bot_bypasses_reply_trigger_and_cooldown(monkeypatch, settings: Settings):
+    from tgbot.bot.handlers import ai as ai_handlers
+
+    bot_message = Message(
+        message_id=2,
+        date=datetime.now(UTC),
+        chat=Chat(id=-1001, type="supergroup"),
+        from_user=TgUser(id=999, is_bot=True, first_name="Bot"),
+        text="previous",
+    )
+    message = Message(
+        message_id=3,
+        date=datetime.now(UTC),
+        chat=Chat(id=-1001, type="supergroup"),
+        from_user=TgUser(id=10, is_bot=False, first_name="Test"),
+        text="ответ",
+        reply_to_message=bot_message,
+    )
+    message = message.as_(StubBot())
+    chat = DbChat(id=1, tg_id=-1001, type="supergroup", title="Test")
+    chat_settings = ChatSettings(chat_id=1, ai={"enabled": True, "triggers": {"reply": False}})
+    user = User(id=1, tg_id=10, first_name="Test")
+    captured: dict = {}
+
+    async def fake_generate(*args, **kwargs):
+        captured.update(kwargs)
+
+    monkeypatch.setattr(ai_handlers, "_generate", fake_generate)
+    app_settings = Settings(
+        _env_file=None, data_dir=".tmp/reply-test", bot_username="testbot", rag_enabled=False
+    )
+    await ai_handlers.on_group_message(
+        message, StubBot(), None, None, app_settings, chat, chat_settings, user
+    )
+    assert captured.get("force") is True

@@ -278,6 +278,11 @@ AI_REASONING_MODEL=deepseek-v4-pro
 AI_VISION_MODEL=
 AI_DAILY_TOKEN_CAP=100000
 
+# --- AI-дайджесты ---
+TRAFFIC_PROVIDER=yandex
+YANDEX_TRAFFIC_KEY=
+DIGEST_CATCH_UP_MINUTES=120
+
 # --- RAG ---
 RAG_ENABLED=true
 EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2

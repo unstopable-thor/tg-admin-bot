@@ -4,11 +4,16 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tgbot.config import Settings
-from tgbot.db.models import Achievement, AppSetting, Chat, Rank, Reward, WebUser
+from tgbot.db.models import Achievement, AiDigest, AppSetting, Chat, Rank, Reward, WebUser
 from tgbot.domain.defaults import (
     DEFAULT_ACHIEVEMENTS,
     DEFAULT_REWARDS,
     GLOBAL_SETTINGS_DEFAULTS,
+)
+from tgbot.schemas.digests import (
+    DEFAULT_DIGEST_SETTINGS,
+    DIGEST_DEFAULT_TIMES,
+    DIGEST_KINDS,
 )
 from tgbot.services.ranks import seed_ranks
 
@@ -56,6 +61,24 @@ async def seed_chat(session: AsyncSession, chat_id: int) -> None:
     count = (await session.execute(select(func.count(Rank.id)).where(Rank.chat_id == chat_id))).scalar_one()
     if not count:
         await seed_ranks(session, chat_id)
+    existing = {
+        row[0]
+        for row in (await session.execute(select(AiDigest.kind).where(AiDigest.chat_id == chat_id))).all()
+    }
+    for kind in DIGEST_KINDS:
+        if kind in existing:
+            continue
+        session.add(
+            AiDigest(
+                chat_id=chat_id,
+                kind=kind,
+                enabled=False,
+                time_local=DIGEST_DEFAULT_TIMES[kind],
+                timezone="Europe/Moscow",
+                settings=DEFAULT_DIGEST_SETTINGS[kind],
+            )
+        )
+    await session.flush()
 
 
 async def seed_all(session: AsyncSession, settings: Settings) -> None:

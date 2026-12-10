@@ -9,9 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tgbot.context import AppContext
 from tgbot.db.models import Chat, Season
-from tgbot.services import activity, captcha, inactivity, jobs, posts
+from tgbot.services import activity, ai_chat, captcha, inactivity, jobs, posts
 from tgbot.services.antiflood import tracker
 from tgbot.services.backup import write_scheduled_backup
+from tgbot.services.common import get_chat_settings
+from tgbot.services.digests.runner import process_due_digests
 from tgbot.services.gamification import close_season
 from tgbot.utils.time import now_utc
 
@@ -94,9 +96,27 @@ def start_background_tasks(ctx: AppContext) -> list[asyncio.Task]:
         if ctx.settings.userbot_configured and not ctx.userbot.available:
             await ctx.userbot.start(session)
 
+    async def digests_loop(session: AsyncSession) -> None:
+        if ctx.bot is not None:
+            await process_due_digests(ctx.bot, session, ctx.settings, ctx.ai)
+
+    async def ai_conversation_loop(session: AsyncSession) -> None:
+        if ctx.bot is None:
+            return
+        chats = list(
+            (
+                await session.execute(select(Chat).where(Chat.is_active.is_(True), Chat.type != "private"))
+            ).scalars()
+        )
+        for chat in chats:
+            chat_settings = await get_chat_settings(session, chat.id)
+            await ai_chat.maybe_send_proactive(ctx.bot, session, ctx.ai, chat, chat_settings)
+
     tasks = [
         asyncio.create_task(_loop(ctx.db, "posts", 5.0, posts_loop, initial=3.0)),
         asyncio.create_task(_loop(ctx.db, "jobs", 2.0, jobs_loop, initial=2.0)),
+        asyncio.create_task(_loop(ctx.db, "digests", 30.0, digests_loop, initial=10.0)),
+        asyncio.create_task(_loop(ctx.db, "ai_chat", 15.0, ai_conversation_loop, initial=20.0)),
         asyncio.create_task(_loop(ctx.db, "captcha", 30.0, captcha_loop, initial=15.0)),
         asyncio.create_task(_loop(ctx.db, "inactivity", 3600.0, inactivity_loop, initial=120.0)),
         asyncio.create_task(_loop(ctx.db, "retention", 3600.0, retention_loop, initial=300.0)),

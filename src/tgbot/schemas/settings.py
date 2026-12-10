@@ -173,6 +173,11 @@ class AIConfig(BaseModel):
     auto_reply: bool = False
     model: str | None = None
     system_extra: str = ""
+    proactive_enabled: bool = False
+    proactive_frequency: Literal["1h", "10h", "30h", "1min"] = "1h"
+    proactive_only_when_active: bool = True
+    proactive_active_window_minutes: int = Field(default=30, ge=5, le=240)
+    rudeness: int = Field(default=0, ge=0, le=5)
 
 
 class GamificationConfig(BaseModel):

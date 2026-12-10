@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     max_upload_mb: int = 50
     messages_retention_days: int = 30
     backup_keep: int = 7
+    traffic_provider: str = "yandex"
+    yandex_traffic_key: str = ""
+    digest_catch_up_minutes: int = 120
 
     # --- Integrations / ops ---------------------------------------------
     sentry_dsn: str = ""

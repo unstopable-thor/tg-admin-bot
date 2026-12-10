@@ -12,6 +12,7 @@ import { ChatDetailPage } from './pages/ChatDetailPage'
 import { MembersPage } from './pages/MembersPage'
 import { TaggingPage } from './pages/TaggingPage'
 import { PostsPage } from './pages/PostsPage'
+import { DigestsPage } from './pages/DigestsPage'
 import { AIPage } from './pages/AIPage'
 import { GamificationPage } from './pages/GamificationPage'
 import { AnalyticsPage } from './pages/AnalyticsPage'
@@ -52,6 +53,7 @@ export function App() {
                 <Route path="/members" element={<MembersPage />} />
                 <Route path="/tagging" element={<TaggingPage />} />
                 <Route path="/posts" element={<PostsPage />} />
+                <Route path="/digests" element={<DigestsPage />} />
                 <Route path="/ai" element={<AIPage />} />
                 <Route path="/gamification" element={<GamificationPage />} />
                 <Route path="/analytics" element={<AnalyticsPage />} />

@@ -161,3 +161,97 @@ def test_posts_and_tagging_flow(seeded_settings: Settings):
         assert len(draw.json()["winners"]) == 1
 
         assert client.delete(f"/api/v1/posts/{post_id}", headers=headers).status_code == 200
+
+
+def test_digest_settings_api_flow(seeded_settings: Settings):
+    with TestClient(create_app(seeded_settings)) as client:
+        login = client.post("/api/v1/auth/login", json={"password": "test-password"})
+        assert login.status_code == 200
+        headers = {"X-CSRF-Token": login.json()["csrf_token"]}
+        chat_id = client.get("/api/v1/chats").json()[0]["id"]
+
+        response = client.get(f"/api/v1/chats/{chat_id}/digests")
+        assert response.status_code == 200
+        items = response.json()["items"]
+        assert len(items) == 5
+        assert {item["kind"] for item in items} == {
+            "weather",
+            "traffic",
+            "holidays",
+            "moto_news",
+            "world_news",
+        }
+        assert all(item["enabled"] is False for item in items)
+
+        weather = next(item for item in items if item["kind"] == "weather")
+        assert weather["time_local"] == "07:00"
+        assert weather["settings"]["cities"][0] == "Москва"
+
+        patched = client.patch(
+            f"/api/v1/chats/{chat_id}/digests/weather",
+            headers=headers,
+            json={
+                "enabled": True,
+                "time_local": "06:30",
+                "settings": {**weather["settings"], "cities": ["Москва"]},
+            },
+        )
+        assert patched.status_code == 200
+        assert patched.json()["enabled"] is True
+        assert patched.json()["time_local"] == "06:30"
+        assert patched.json()["next_run_at"]
+
+        invalid = client.patch(
+            f"/api/v1/chats/{chat_id}/digests/weather",
+            headers=headers,
+            json={"time_local": "25:00"},
+        )
+        assert invalid.status_code == 422
+
+        preview = client.post(
+            f"/api/v1/chats/{chat_id}/digests/weather/test",
+            headers=headers,
+            json={"dry_run": True},
+        )
+        assert preview.status_code == 200
+        assert preview.json()["ok"] is False
+
+
+def test_digest_patch_requires_csrf(seeded_settings: Settings):
+    with TestClient(create_app(seeded_settings)) as client:
+        client.post("/api/v1/auth/login", json={"password": "test-password"})
+        chat_id = client.get("/api/v1/chats").json()[0]["id"]
+        response = client.patch(f"/api/v1/chats/{chat_id}/digests/weather", json={"enabled": True})
+        assert response.status_code == 403
+
+
+def test_ai_proactive_config_api(seeded_settings: Settings):
+    with TestClient(create_app(seeded_settings)) as client:
+        login = client.post("/api/v1/auth/login", json={"password": "test-password"})
+        headers = {"X-CSRF-Token": login.json()["csrf_token"]}
+        chat_id = client.get("/api/v1/chats").json()[0]["id"]
+
+        response = client.patch(
+            f"/api/v1/chats/{chat_id}/ai",
+            headers=headers,
+            json={
+                "enabled": True,
+                "proactive_enabled": True,
+                "proactive_frequency": "10h",
+                "proactive_active_window_minutes": 45,
+                "rudeness": 4,
+            },
+        )
+        assert response.status_code == 200
+        assert response.json()["proactive_frequency"] == "10h"
+        assert response.json()["rudeness"] == 4
+        detail = client.get(f"/api/v1/chats/{chat_id}/ai").json()
+        assert detail["config"]["proactive_enabled"] is True
+        assert detail["proactive"]["next_at"]
+
+        invalid = client.patch(
+            f"/api/v1/chats/{chat_id}/ai",
+            headers=headers,
+            json={"proactive_frequency": "every-minute"},
+        )
+        assert invalid.status_code == 422

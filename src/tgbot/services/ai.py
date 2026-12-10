@@ -15,6 +15,7 @@ from tgbot.config import Settings
 from tgbot.db.base import utcnow
 from tgbot.db.models import AiPersona, AiRequest, AiUsageDaily, Chat, ChatSettings, Message, User
 from tgbot.services.common import merged_config
+from tgbot.services.digests import DigestFacts
 from tgbot.services.rag import RagService, RagUnavailable
 from tgbot.utils.text import truncate
 
@@ -53,6 +54,29 @@ SUMMARY_PROMPT = (
     "Сделай краткую выжимку переписки Telegram-чата. Выдели: главные темы, решения, "
     "вопросы без ответа и упомянутых людей. Пиши структурированно, 5–10 пунктов, на русском."
 )
+
+DIGEST_SYSTEM_PROMPT = (
+    "Ты — редактор ежедневных постов Telegram-сообщества байкеров. "
+    "Сформируй короткий пост строго по-русски на основе переданных фактов. "
+    "Не выдумывай факты, даты, температуры, пробки или новости, которых нет в данных. "
+    "Если данных мало — честно скажи об этом. "
+    "Используй только HTML Telegram: <b>, <i>, <a href>; без markdown и без <html>/<body>. "
+    "Не добавляй пояснений от себя, только готовый текст поста. Длина — до 3500 символов."
+)
+
+RUDENESS_PROMPTS = (
+    "Тон: максимально вежливый, тёплый и обходительный. Никакой грубости.",
+    "Тон: дружелюбный, живой, поддерживающий.",
+    "Тон: уверенный, энергичный, с лёгкой иронией.",
+    "Тон: дерзкий байкерский, но без оскорблений, травли и угроз.",
+    "Тон: резкий байкерский юмор, короткие дерзкие фразы; без оскорблений и травли.",
+    "Тон: максимально борзый и отбитый байкер. Можно дерзко шутить, но запрещены угрозы, "
+    "травля, оскорбления по признакам, разжигание и любой незаконный контент.",
+)
+
+
+def rudeness_prompt(level: int) -> str:
+    return RUDENESS_PROMPTS[max(0, min(int(level or 0), 5))]
 
 
 class LLMClient:
@@ -230,6 +254,7 @@ class AIService:
             system += f"\nСтиль общения: {persona.style}."
         if persona and persona.language != "auto":
             system += f"\nОтвечай на языке: {persona.language}."
+        system += f"\n{rudeness_prompt(cfg.rudeness)}"
 
         rag_snippets: list[dict[str, Any]] = []
         if cfg.rag_enabled:
@@ -353,6 +378,79 @@ class AIService:
             latency_ms=latency,
         )
         return AIResult(content, model, tokens_in, tokens_out, latency)
+
+    async def generate_daily_digest(
+        self,
+        session: AsyncSession,
+        chat: Chat,
+        settings: ChatSettings,
+        facts: DigestFacts,
+        *,
+        custom_prompt: str = "",
+    ) -> AIResult:
+        if not self.available:
+            raise AIUnavailable("AI не настроен: добавьте AI_API_KEY")
+        cfg = merged_config(settings, "ai")
+        if not cfg.enabled:
+            raise AIUnavailable("AI выключен для этого чата")
+        await self._check_budget(session, chat.id, cfg.daily_token_cap)
+        system = DIGEST_SYSTEM_PROMPT
+        if facts.kind == "moto_news":
+            system += " Все материалы, включая английские источники, переводи и излагай только по-русски."
+        if facts.kind == "world_news":
+            system += " Сделай 5–7 коротких пунктов о главных событиях за сутки, строго по-русски."
+        if facts.payload.get("fallback"):
+            system += " Если свежих материалов за сутки нет, используй последние доступные и укажи это."
+        if facts.kind == "holidays":
+            system += (
+                " Укажи только официальные праздники из данных; если их нет — напиши одной короткой "
+                "фразой, что официального праздника сегодня нет, и не рассуждай о нехватке данных."
+            )
+        if custom_prompt.strip():
+            system += "\nДополнительные требования администратора: " + truncate(custom_prompt.strip(), 1800)
+        messages = [
+            {"role": "system", "content": system},
+            {
+                "role": "user",
+                "content": truncate(
+                    "Сформируй пост по этим фактическим данным:\n" + facts.as_prompt(),
+                    12000,
+                ),
+            },
+        ]
+        model = cfg.model or self.settings.ai_model
+        try:
+            content, used_model, tokens_in, tokens_out, latency = await self.llm.complete(
+                messages,
+                model=model,
+                temperature=0.6,
+                max_tokens=1200,
+            )
+        except Exception as exc:
+            await self._record_usage(
+                session,
+                chat_id=chat.id,
+                user_id=None,
+                model=model,
+                tokens_in=0,
+                tokens_out=0,
+                latency_ms=0,
+                status="error",
+                error=str(exc)[:500],
+            )
+            raise AIUnavailable(f"Ошибка AI-провайдера: {exc}") from exc
+        if not content.strip():
+            raise AIUnavailable("AI вернул пустой пост")
+        await self._record_usage(
+            session,
+            chat_id=chat.id,
+            user_id=None,
+            model=used_model,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            latency_ms=latency,
+        )
+        return AIResult(content.strip(), used_model, tokens_in, tokens_out, latency)
 
     async def moderate(
         self,

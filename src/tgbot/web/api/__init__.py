@@ -7,6 +7,7 @@ from tgbot.web.api import (
     analytics,
     auth,
     chats,
+    digests,
     events,
     gamification,
     invites,
@@ -19,6 +20,7 @@ from tgbot.web.api import (
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth.router)
 api_router.include_router(chats.router)
+api_router.include_router(digests.router)
 api_router.include_router(tagging.router)
 api_router.include_router(analytics.router)
 api_router.include_router(posts.router)

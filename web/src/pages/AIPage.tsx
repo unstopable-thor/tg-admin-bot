@@ -4,7 +4,7 @@ import { BookOpen, Bot, FileText, Sparkles, Trash2, Upload, Wand2 } from 'lucide
 import { api } from '../api'
 import { useChat } from '../chat'
 import { useI18n } from '../i18n'
-import { fmtNumber } from '../lib'
+import { fmtDate, fmtNumber } from '../lib'
 import type { Persona } from '../types'
 import { Badge, Button, Card, Empty, Field, Input, PageHeader, Select, Spinner, Switch, Textarea, useToast } from '../ui'
 
@@ -124,6 +124,72 @@ export function AIPage() {
                 <Field label="Порог ИИ-модерации"><Input type="number" step={0.05} value={config.moderation_threshold} onChange={(event) => setConfig({ ...config, moderation_threshold: Number(event.target.value) })} /></Field>
               </div>
               <Field label="Дополнительные инструкции"><Textarea rows={3} value={config.system_extra} onChange={(event) => setConfig({ ...config, system_extra: event.target.value })} /></Field>
+            </div>
+          </Card>
+
+          <Card title="Общение с чатом" subtitle="Инициатива, частота и характер">
+            <div className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2">
+                  <Switch
+                    checked={Boolean(config.proactive_enabled)}
+                    onChange={(value) => setConfig({ ...config, proactive_enabled: value })}
+                    label="Инициативные сообщения"
+                  />
+                </div>
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2">
+                  <Switch
+                    checked={Boolean(config.proactive_only_when_active)}
+                    onChange={(value) => setConfig({ ...config, proactive_only_when_active: value })}
+                    label="Только при активности"
+                  />
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Частота инициативы">
+                  <Select
+                    value={config.proactive_frequency ?? '1h'}
+                    onChange={(event) => setConfig({ ...config, proactive_frequency: event.target.value })}
+                  >
+                    <option value="1h">1 сообщение в час</option>
+                    <option value="10h">10 сообщений в час</option>
+                    <option value="30h">30 сообщений в час</option>
+                    <option value="1min">1 сообщение в минуту</option>
+                  </Select>
+                </Field>
+                <Field label="Окно активности, минут">
+                  <Input
+                    type="number"
+                    min={5}
+                    max={240}
+                    value={config.proactive_active_window_minutes ?? 30}
+                    onChange={(event) =>
+                      setConfig({ ...config, proactive_active_window_minutes: Number(event.target.value) })
+                    }
+                  />
+                </Field>
+              </div>
+              <Field label={`Наглость: ${config.rudeness ?? 0} / 5`} hint="0 — милейший, 5 — самый борзый байкер">
+                <input
+                  type="range"
+                  min={0}
+                  max={5}
+                  step={1}
+                  value={config.rudeness ?? 0}
+                  onChange={(event) => setConfig({ ...config, rudeness: Number(event.target.value) })}
+                  className="w-full accent-[var(--accent)]"
+                />
+              </Field>
+              <div className="text-[11px] leading-relaxed text-[var(--muted)]">
+                Ответы на сообщения боту всегда отправляются вне очереди. Частота ограничивает только самостоятельные сообщения бота.
+                {config.proactive_frequency === '1min' && (
+                  <div className="mt-1 text-[var(--warning)]">
+                    Режим 1 сообщение в минуту — очень высокий темп. Используйте его только в активном чате.
+                  </div>
+                )}
+                {data.proactive?.next_at && <> Следующая инициатива: {fmtDate(data.proactive.next_at)}.</>}
+                {data.proactive?.last_error && <div className="mt-1 text-[var(--danger)]">{data.proactive.last_error}</div>}
+              </div>
             </div>
           </Card>
 

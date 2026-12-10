@@ -108,9 +108,10 @@ async def _generate(
     prompt: str,
     *,
     image_bytes: bytes | None = None,
+    force: bool = False,
 ) -> None:
     cfg = merged_config(chat_settings, "ai")
-    if not _check_cooldown(chat.id, user.id, cfg.cooldown_seconds):
+    if not force and not _check_cooldown(chat.id, user.id, cfg.cooldown_seconds):
         return
     await bot.send_chat_action(chat.tg_id, ChatAction.TYPING)
     try:
@@ -252,7 +253,7 @@ async def on_group_message(
     )
     triggered = (
         (triggers.mention and _mentioned(message, username))
-        or (triggers.reply and reply_to_bot)
+        or reply_to_bot
         or (keyword_hit and cfg.auto_reply)
         or (random_hit and cfg.auto_reply)
     )
@@ -281,6 +282,7 @@ async def on_group_message(
         user,
         prompt,
         image_bytes=image_bytes,
+        force=reply_to_bot,
     )
 
 

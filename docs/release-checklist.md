@@ -2,7 +2,7 @@
 
 ## Автоматические проверки
 
-- [x] `pytest` — 46 backend tests
+- [x] `pytest` — 67 backend tests
 - [x] `pnpm test` — 7 frontend tests
 - [x] `ruff check src tests`
 - [x] `ruff format --check src tests`
@@ -14,7 +14,7 @@
 - [x] `hatchling build` (wheel)
 - [x] `pnpm install --frozen-lockfile`
 - [x] RAG end-to-end (fastembed + локальный Qdrant)
-- [x] UI smoke (Chrome headless): login, dashboard, chats, members, tagging, posts, AI, gamification, analytics, invites, logs, system
+- [x] UI smoke (Chrome headless): login, dashboard, chats, members, tagging, posts, AI, AI-дайджесты, gamification, analytics, invites, logs, system
 
 ## Ручная проверка на реальном Telegram
 
@@ -42,6 +42,10 @@
 - [ ] Молчуны: предупреждение и удаление
 - [x] AI-ответ через сервис/API DeepSeek (модель `deepseek-flash`)
 - [x] AI-генерация автопостов (3 варианта)
+- [x] AI-дайджесты: 5 карточек, предпросмотр и тест-отправка (local/sandbox)
+- [x] AI-общение: частоты, окно активности, rudeness, reply-bypass (unit/API)
+- [x] RSS-источники и русский вывод мото-новостей (local preview)
+- [ ] Yandex Traffic live: нужен `YANDEX_TRAFFIC_KEY`
 - [x] AI-модерация: классификация токсичного сообщения
 - [x] AI-ответ в живой группе Telegram (usage 134/266, ответ сохранён)
 - [x] RAG + AI: загрузка документа → индексация → ответ по базе знаний (API)

@@ -456,6 +456,43 @@ class AiUsageDaily(Base):
     cost: Mapped[float] = mapped_column(Float, default=0.0)
 
 
+class AiDigest(Base):
+    __tablename__ = "ai_digests"
+    __table_args__ = (
+        UniqueConstraint("chat_id", "kind", name="uq_ai_digest_chat_kind"),
+        Index("ix_ai_digests_due", "enabled", "next_run_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chat_id: Mapped[int] = mapped_column(ForeignKey("chats.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(32))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    time_local: Mapped[str] = mapped_column(String(5), default="07:00")
+    timezone: Mapped[str] = mapped_column(String(64), default="Europe/Moscow")
+    target_chat_id: Mapped[int | None] = mapped_column(ForeignKey("chats.id", ondelete="SET NULL"))
+    settings: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_run_local_date: Mapped[str | None] = mapped_column(String(10))
+    last_status: Mapped[str] = mapped_column(String(16), default="idle")
+    last_error: Mapped[str | None] = mapped_column(Text)
+    last_content: Mapped[str | None] = mapped_column(Text)
+    last_message_id: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class AiChatState(Base):
+    __tablename__ = "ai_chat_states"
+
+    chat_id: Mapped[int] = mapped_column(ForeignKey("chats.id", ondelete="CASCADE"), primary_key=True)
+    next_proactive_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_proactive_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
 class ScheduledPost(Base):
     __tablename__ = "scheduled_posts"
     __table_args__ = (Index("ix_scheduled_posts_due", "status", "next_run_at"),)

@@ -151,8 +151,32 @@ export interface Job {
   created_at: string
 }
 
-export interface Persona {
+export interface DigestSettings {
+  cities: string[]
+  feeds: string[]
+  max_items: number
+  custom_prompt: string
+  include_sources: boolean
+}
+
+export interface AiDigest {
   id: number
+  kind: 'weather' | 'traffic' | 'holidays' | 'moto_news' | 'world_news'
+  title: string
+  enabled: boolean
+  time_local: string
+  timezone: string
+  target_chat_id: number | null
+  settings: DigestSettings
+  next_run_at: string | null
+  last_run_at: string | null
+  last_status: string
+  last_error: string | null
+  last_content: string | null
+  last_message_id: number | null
+}
+
+export interface Persona {  id: number
   name: string
   system_prompt: string
   style: string

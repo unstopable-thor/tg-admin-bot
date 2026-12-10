@@ -7,10 +7,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from tgbot.db.models import AiPersona, AiRequest, AiUsageDaily, RagDocument
-from tgbot.services import jobs
+from tgbot.services import ai_chat, jobs
 from tgbot.services.ai import AIUnavailable, BudgetExceeded
 from tgbot.services.common import get_chat_settings, merged_config
 from tgbot.services.rag import RagUnavailable, extract_text
+from tgbot.utils.time import iso_utc
 from tgbot.web.api.deps import ChatDep, CtxDep, DbDep, UserDep
 from tgbot.web.auth import require_csrf
 
@@ -33,6 +34,11 @@ class AISettingsBody(BaseModel):
     auto_reply: bool | None = None
     model: str | None = None
     system_extra: str | None = None
+    proactive_enabled: bool | None = None
+    proactive_frequency: str | None = Field(default=None, pattern="^(1h|10h|30h|1min)$")
+    proactive_only_when_active: bool | None = None
+    proactive_active_window_minutes: int | None = Field(default=None, ge=5, le=240)
+    rudeness: int | None = Field(default=None, ge=0, le=5)
 
 
 class PersonaBody(BaseModel):
@@ -93,8 +99,14 @@ async def get_ai(chat: ChatDep, session: DbDep, ctx: CtxDep) -> dict:
         ).scalars()
     )
     usage = await ctx.ai.usage_today(session, chat.id)
+    state = await ai_chat.get_state(session, chat.id)
     return {
         "config": cfg.model_dump(mode="json"),
+        "proactive": {
+            "next_at": iso_utc(state.next_proactive_at),
+            "last_at": iso_utc(state.last_proactive_at),
+            "last_error": state.last_error,
+        },
         "available": ctx.ai.available,
         "rag_available": ctx.rag.enabled,
         "vision_available": bool(ctx.settings.ai_vision_model),
@@ -122,6 +134,7 @@ async def patch_ai(chat: ChatDep, body: AISettingsBody, session: DbDep, user: Us
 
     patch = ChatSettingsPatch(ai=body.model_dump(exclude_unset=True))
     settings = await update_settings(session, chat, patch, actor_id=str(user.id))
+    await ai_chat.reset_schedule(session, chat, settings)
     return merged_config(settings, "ai").model_dump(mode="json")
 
 
