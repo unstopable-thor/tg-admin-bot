@@ -134,9 +134,11 @@ async def test_bot_responds_to_name_but_not_substring(monkeypatch, settings: Set
     from tgbot.bot.handlers import ai as ai_handlers
 
     captured: list[str] = []
+    forces: list[bool] = []
 
     async def fake_generate(*args, **kwargs):
         captured.append(args[7] if len(args) > 7 else kwargs.get("prompt", ""))
+        forces.append(bool(kwargs.get("force")))
 
     monkeypatch.setattr(ai_handlers, "_generate", fake_generate)
     app_settings = Settings(
@@ -168,6 +170,7 @@ async def test_bot_responds_to_name_but_not_substring(monkeypatch, settings: Set
     assert captured == []
     await send("бот, привет")
     assert len(captured) == 1
+    assert forces == [True]
 
 
 @pytest.mark.asyncio

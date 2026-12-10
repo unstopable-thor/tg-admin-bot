@@ -249,13 +249,14 @@ async def on_group_message(
     keyword_hit = any(
         keyword.lower() in (text or "").lower() for keyword in triggers.keywords if keyword.strip()
     )
+    mentioned = bool(triggers.mention and _mentioned(message, username))
     name = (triggers.name or "").strip()
     name_hit = bool(name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text or "", flags=re.IGNORECASE))
     random_hit = bool(
         triggers.random_chance and (int(time.time() * 1000) % 100) < int(triggers.random_chance)
     )
     triggered = (
-        (triggers.mention and _mentioned(message, username))
+        mentioned
         or reply_to_bot
         or name_hit
         or (keyword_hit and cfg.auto_reply)
@@ -286,7 +287,7 @@ async def on_group_message(
         user,
         prompt,
         image_bytes=image_bytes,
-        force=reply_to_bot,
+        force=reply_to_bot or mentioned or name_hit,
     )
 
 
