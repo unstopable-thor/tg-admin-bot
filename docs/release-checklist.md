@@ -2,7 +2,7 @@
 
 ## Автоматические проверки
 
-- [x] `pytest` — 70 backend tests
+- [x] `pytest` — 71 backend tests
 - [x] `pnpm test` — 7 frontend tests
 - [x] `ruff check src tests`
 - [x] `ruff format --check src tests`
@@ -53,6 +53,7 @@
 - [x] Userbot QR-вход: endpoint + UI + автообновление QR (нужно отсканировать аккаунтом)
 - [x] Web-пользователи: owner + admin, отдельные логины/пароли, Telegram-вход и доступ к выбранным чатам (unit/API)
 - [x] AI откликается на имя «бот» отдельным словом, «работа»/«робот» не срабатывают (unit)
+- [x] Текстовые модерационные команды для админов/владельца: цель @username/reply, длительность (unit; live-проверка)
 - [x] QR auto-refresh проверен (токен меняется, статус остаётся qr_pending)
 - [ ] Userbot: фактический вход и синхронизация
 - [ ] Веб-вход через Telegram Login (HTTPS/домен)

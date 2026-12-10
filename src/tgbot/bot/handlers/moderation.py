@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from aiogram import Bot, Router
+import re
+
+from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -185,18 +187,32 @@ async def cmd_ban(
     target, member, reason = await _prepare_target(message, bot, session, app_settings, chat)
     if target is None or member is None:
         return
+    duration = None
+    reason_text = reason
+    if reason:
+        first, _, tail = reason.partition(" ")
+        parsed = parse_duration(first)
+        if parsed is not None:
+            duration = parsed
+            reason_text = tail.strip()
+    minutes = int(duration.total_seconds() // 60) if duration else None
     result = await moderation.ban(
         bot,
         session,
         chat,
         target,
         member,
-        reason=reason,
+        reason=reason_text,
         actor=user,
         message_id=message.message_id,
         revoke=True,
+        minutes=minutes,
     )
-    await message.reply("🚫 Забанен." if result["ok"] else "Не удалось забанить.")
+    if result["ok"]:
+        suffix = f" на {format_duration(minutes * 60)}" if minutes else " навсегда"
+        await message.reply(f"🚫 {user_mention(target)} забанен{suffix}.")
+    else:
+        await message.reply("Не удалось забанить.")
 
 
 @router.message(Command("unban"))
@@ -274,3 +290,74 @@ async def cmd_delete(
         return
     ok = await moderation.delete_message_safe(bot, chat.tg_id, message.reply_to_message.message_id)
     await message.reply("🗑 Удалено." if ok else "Не удалось удалить.")
+
+
+_TEXT_COMMAND_RE = re.compile(
+    r"^(?:(?:@\w+|бот)[,:]?\s+)?"
+    r"(мут|замут|замутить|мьют|размут|анмут|бан|забанить|разбан|разбанить|"
+    r"кик|кикнуть|варн|пред|предупреждение|удалить|дел)"
+    r"(?=\s|$)(?:\s+(.*))?$",
+    re.IGNORECASE | re.DOTALL,
+)
+
+_TEXT_ACTIONS = {
+    "мут": "mute",
+    "замут": "mute",
+    "замутить": "mute",
+    "мьют": "mute",
+    "размут": "unmute",
+    "анмут": "unmute",
+    "бан": "ban",
+    "забанить": "ban",
+    "разбан": "unban",
+    "разбанить": "unban",
+    "кик": "kick",
+    "кикнуть": "kick",
+    "варн": "warn",
+    "пред": "warn",
+    "предупреждение": "warn",
+    "удалить": "delete",
+    "дел": "delete",
+}
+
+
+@router.message(F.chat.type.in_({"group", "supergroup"}))
+async def on_text_moderation(
+    message: Message,
+    bot: Bot,
+    session: AsyncSession,
+    app_settings: Settings,
+    chat: Chat | None,
+    chat_settings: ChatSettings | None,
+    user: User | None = None,
+    is_admin: bool = False,
+) -> None:
+    """Russian text moderation commands for chat admins and the owner."""
+    if not is_admin or user is None or chat is None or not message.text:
+        return
+    match = _TEXT_COMMAND_RE.match(message.text.strip())
+    if match is None:
+        return
+    command = match.group(1).lower()
+    rest = (match.group(2) or "").strip()
+    action = _TEXT_ACTIONS.get(command)
+    if action is None:
+        return
+    normalized = f"{command} {rest}".strip()
+    if normalized != message.text:
+        message = message.model_copy(update={"text": normalized, "caption": None, "entities": []})
+    if action == "warn":
+        if chat_settings is None:
+            return
+        await cmd_warn(message, bot, session, app_settings, chat, chat_settings, user)
+    elif action == "delete":
+        await cmd_delete(message, bot, app_settings, chat, user)
+    else:
+        handler = {
+            "mute": cmd_mute,
+            "unmute": cmd_unmute,
+            "ban": cmd_ban,
+            "unban": cmd_unban,
+            "kick": cmd_kick,
+        }[action]
+        await handler(message, bot, session, app_settings, chat, user)

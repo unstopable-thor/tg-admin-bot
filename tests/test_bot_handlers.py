@@ -168,3 +168,37 @@ async def test_bot_responds_to_name_but_not_substring(monkeypatch, settings: Set
     assert captured == []
     await send("бот, привет")
     assert len(captured) == 1
+
+
+@pytest.mark.asyncio
+async def test_text_moderation_commands_parse_target_and_duration(monkeypatch, settings: Settings):
+    from tgbot.bot.handlers import moderation as moderation_handlers
+
+    calls: list[dict] = []
+
+    async def fake_mute(message, bot, session, app_settings, chat, user):
+        calls.append({"text": message.text})
+
+    monkeypatch.setattr(moderation_handlers, "cmd_mute", fake_mute)
+    chat = DbChat(id=1, tg_id=-1001, type="supergroup", title="Test")
+    chat_settings = ChatSettings(chat_id=1)
+    user = User(id=1, tg_id=10, first_name="Admin")
+    bot = StubBot()
+    app_settings = Settings(_env_file=None, data_dir=".tmp/text-mod", rag_enabled=False)
+
+    message = Message(
+        message_id=20,
+        date=datetime.now(UTC),
+        chat=Chat(id=-1001, type="supergroup"),
+        from_user=TgUser(id=10, is_bot=False, first_name="Admin"),
+        text="бот, мут 7582401518 5",
+    ).as_(bot)
+    await moderation_handlers.on_text_moderation(
+        message, bot, None, app_settings, chat, chat_settings, user, is_admin=True
+    )
+    assert calls == [{"text": "мут 7582401518 5"}]
+
+    await moderation_handlers.on_text_moderation(
+        message, bot, None, app_settings, chat, chat_settings, user, is_admin=False
+    )
+    assert len(calls) == 1

@@ -98,9 +98,21 @@ async def unrestrict_member(bot: Bot, tg_chat_id: int, tg_user_id: int) -> bool:
         return False
 
 
-async def ban_member(bot: Bot, tg_chat_id: int, tg_user_id: int, *, revoke: bool = False) -> bool:
+async def ban_member(
+    bot: Bot,
+    tg_chat_id: int,
+    tg_user_id: int,
+    *,
+    revoke: bool = False,
+    until: datetime | None = None,
+) -> bool:
     try:
-        await bot.ban_chat_member(tg_chat_id, tg_user_id, revoke_messages=revoke)
+        await bot.ban_chat_member(
+            tg_chat_id,
+            tg_user_id,
+            revoke_messages=revoke,
+            until_date=as_aware_utc(until) if until else None,
+        )
         return True
     except TelegramAPIError:
         return False
@@ -201,8 +213,10 @@ async def ban(
     source: str = "manual",
     message_id: int | None = None,
     revoke: bool = False,
+    minutes: int | None = None,
 ) -> dict:
-    ok = await ban_member(bot, chat.tg_id, target.tg_id, revoke=revoke)
+    until = now_utc() + timedelta(minutes=max(1, minutes)) if minutes else None
+    ok = await ban_member(bot, chat.tg_id, target.tg_id, revoke=revoke, until=until)
     if ok:
         member.status = "kicked"
         await record_action(
@@ -213,9 +227,11 @@ async def ban(
             actor=actor,
             reason_text=reason,
             source=source,
+            until=until,
             telegram_message_id=message_id,
+            meta={"minutes": minutes} if minutes else {},
         )
-    return {"ok": ok}
+    return {"ok": ok, "until": until}
 
 
 async def unban(
