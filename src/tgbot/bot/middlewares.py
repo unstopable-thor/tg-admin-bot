@@ -7,6 +7,7 @@ from aiogram import BaseMiddleware
 from aiogram.types import Message, TelegramObject
 
 from tgbot.context import AppContext
+from tgbot.db.base import utcnow
 from tgbot.db.models import ChatMember
 from tgbot.services import activity, links, moderation
 from tgbot.services.antiflood import count_mentions, tracker
@@ -88,6 +89,9 @@ class ContextMiddleware(BaseMiddleware):
                 is_admin = self.ctx.settings.is_owner(user.tg_id) or await is_chat_admin(
                     data["bot"], chat.tg_id, user.tg_id
                 )
+                if is_admin and member is not None and member.status not in {"creator", "administrator"}:
+                    member.status = "administrator"
+                    member.updated_at = utcnow()
             data.update(
                 {
                     "chat": chat,
