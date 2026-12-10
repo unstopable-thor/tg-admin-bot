@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Message
@@ -7,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tgbot.db.models import Chat, ChatSettings
 from tgbot.services.common import merged_config
+
+logger = logging.getLogger(__name__)
 
 SERVICE_FLAGS = {
     "new_chat_members": "join",
@@ -53,6 +57,19 @@ async def cleanup_service_message(
         return False
     try:
         await bot.delete_message(chat.tg_id, message.message_id)
+        logger.info(
+            "Deleted service message %s in chat %s (%s)",
+            message.message_id,
+            chat.tg_id,
+            kind,
+        )
         return True
-    except TelegramAPIError:
+    except TelegramAPIError as exc:
+        logger.warning(
+            "Failed to delete service message %s in chat %s (%s): %s",
+            message.message_id,
+            chat.tg_id,
+            kind,
+            exc,
+        )
         return False
