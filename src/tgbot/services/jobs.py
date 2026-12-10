@@ -223,7 +223,10 @@ async def _run_digest_job(
         raise RuntimeError("Чат не найден")
     try:
         result = await ai.summarize(session, chat, settings, limit=int((job.payload or {}).get("limit", 100)))
-    except AIUnavailable:
+    except AIUnavailable as exc:
+        if "Нет сообщений" in str(exc):
+            await _progress(session, job, 1, 1, event_sink)
+            return
         raise
     text = result.text.strip()
     if not text:
