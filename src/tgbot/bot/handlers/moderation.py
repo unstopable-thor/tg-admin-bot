@@ -1,0 +1,276 @@
+from __future__ import annotations
+
+from aiogram import Bot, Router
+from aiogram.filters import Command
+from aiogram.types import Message
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from tgbot.bot.helpers import resolve_target
+from tgbot.config import Settings
+from tgbot.db.models import Chat, ChatSettings, User
+from tgbot.services import moderation
+from tgbot.services.permissions import bot_chat_admin, can_moderate, target_is_protected
+from tgbot.utils.mentions import user_mention
+from tgbot.utils.time import format_duration, parse_duration
+
+router = Router(name="moderation")
+
+
+async def _guard(
+    message: Message,
+    bot: Bot,
+    app_settings: Settings,
+    chat: Chat | None,
+    user: User | None,
+    *,
+    need_delete: bool = False,
+) -> bool:
+    if user is None:
+        return False
+    if chat is None:
+        await message.reply("Команда доступна только в группе.")
+        return False
+    if not await can_moderate(bot, app_settings, chat.tg_id, user.tg_id):
+        await message.reply("Недостаточно прав.")
+        return False
+    is_admin, rights = await bot_chat_admin(bot, chat.tg_id)
+    if not is_admin:
+        await message.reply("Бот не администратор чата. Выдайте права и повторите.")
+        return False
+    if need_delete and not rights.get("delete_messages"):
+        await message.reply("У бота нет права удалять сообщения.")
+        return False
+    if not need_delete and not rights.get("restrict_members"):
+        await message.reply("У бота нет права ограничивать участников.")
+        return False
+    return True
+
+
+async def _prepare_target(
+    message: Message,
+    bot: Bot,
+    session: AsyncSession,
+    app_settings: Settings,
+    chat: Chat,
+):
+    target, member, rest = await resolve_target(bot, session, chat, message)
+    if target is None or member is None:
+        await message.reply("Ответьте на сообщение или укажите @username / ID.")
+        return None, None, rest
+    if await target_is_protected(bot, app_settings, session, chat.id, chat.tg_id, target.tg_id):
+        await message.reply("Этот участник защищён от действий.")
+        return None, None, rest
+    return target, member, rest
+
+
+@router.message(Command("warn"))
+async def cmd_warn(
+    message: Message,
+    bot: Bot,
+    session: AsyncSession,
+    app_settings: Settings,
+    chat: Chat | None,
+    chat_settings: ChatSettings | None,
+    user: User | None = None,
+) -> None:
+    if not await _guard(message, bot, app_settings, chat, user):
+        return
+    if chat is None or chat_settings is None:
+        return
+    target, member, reason = await _prepare_target(message, bot, session, app_settings, chat)
+    if target is None or member is None:
+        return
+    result = await moderation.warn(
+        bot,
+        session,
+        chat,
+        chat_settings,
+        target,
+        member,
+        reason=reason,
+        actor=user,
+        source="manual",
+        message_id=message.message_id,
+    )
+    text = f"⚠️ {user_mention(target)} предупреждён ({result['warnings']}/{result['limit']})."
+    if result.get("escalation"):
+        text += "\nПрименена автоматическая мера."
+    await message.reply(text)
+
+
+@router.message(Command("mute"))
+async def cmd_mute(
+    message: Message,
+    bot: Bot,
+    session: AsyncSession,
+    app_settings: Settings,
+    chat: Chat | None,
+    user: User | None = None,
+) -> None:
+    if not await _guard(message, bot, app_settings, chat, user):
+        return
+    if chat is None:
+        return
+    target, member, rest = await _prepare_target(message, bot, session, app_settings, chat)
+    if target is None or member is None:
+        return
+    duration = None
+    reason = rest
+    if rest:
+        first, _, tail = rest.partition(" ")
+        parsed = parse_duration(first)
+        if parsed is not None:
+            duration = parsed
+            reason = tail.strip()
+    minutes = int(duration.total_seconds() // 60) if duration else 60
+    result = await moderation.mute(
+        bot,
+        session,
+        chat,
+        target,
+        member,
+        minutes=minutes,
+        reason=reason,
+        actor=user,
+        message_id=message.message_id,
+    )
+    if result["ok"]:
+        await message.reply(f"🔇 {user_mention(target)} в муте на {format_duration(minutes * 60)}.")
+    else:
+        await message.reply("Не удалось выдать мут. Проверьте права бота.")
+
+
+@router.message(Command("unmute"))
+async def cmd_unmute(
+    message: Message,
+    bot: Bot,
+    session: AsyncSession,
+    app_settings: Settings,
+    chat: Chat | None,
+    user: User | None = None,
+) -> None:
+    if not await _guard(message, bot, app_settings, chat, user):
+        return
+    if chat is None:
+        return
+    target, member, reason = await _prepare_target(message, bot, session, app_settings, chat)
+    if target is None or member is None:
+        return
+    result = await moderation.unmute(
+        bot,
+        session,
+        chat,
+        target,
+        member,
+        reason=reason,
+        actor=user,
+        message_id=message.message_id,
+    )
+    await message.reply("🔊 Мут снят." if result["ok"] else "Не удалось снять мут.")
+
+
+@router.message(Command("ban"))
+async def cmd_ban(
+    message: Message,
+    bot: Bot,
+    session: AsyncSession,
+    app_settings: Settings,
+    chat: Chat | None,
+    user: User | None = None,
+) -> None:
+    if not await _guard(message, bot, app_settings, chat, user):
+        return
+    if chat is None:
+        return
+    target, member, reason = await _prepare_target(message, bot, session, app_settings, chat)
+    if target is None or member is None:
+        return
+    result = await moderation.ban(
+        bot,
+        session,
+        chat,
+        target,
+        member,
+        reason=reason,
+        actor=user,
+        message_id=message.message_id,
+        revoke=True,
+    )
+    await message.reply("🚫 Забанен." if result["ok"] else "Не удалось забанить.")
+
+
+@router.message(Command("unban"))
+async def cmd_unban(
+    message: Message,
+    bot: Bot,
+    session: AsyncSession,
+    app_settings: Settings,
+    chat: Chat | None,
+    user: User | None = None,
+) -> None:
+    if not await _guard(message, bot, app_settings, chat, user):
+        return
+    if chat is None:
+        return
+    target, member, reason = await resolve_target(bot, session, chat, message)
+    if target is None:
+        return
+    result = await moderation.unban(
+        bot,
+        session,
+        chat,
+        target,
+        member,
+        reason=reason,
+        actor=user,
+        message_id=message.message_id,
+    )
+    await message.reply("✅ Разбанен." if result["ok"] else "Не удалось разбанить.")
+
+
+@router.message(Command("kick"))
+async def cmd_kick(
+    message: Message,
+    bot: Bot,
+    session: AsyncSession,
+    app_settings: Settings,
+    chat: Chat | None,
+    user: User | None = None,
+) -> None:
+    if not await _guard(message, bot, app_settings, chat, user):
+        return
+    if chat is None:
+        return
+    target, member, reason = await _prepare_target(message, bot, session, app_settings, chat)
+    if target is None or member is None:
+        return
+    result = await moderation.kick(
+        bot,
+        session,
+        chat,
+        target,
+        member,
+        reason=reason,
+        actor=user,
+        message_id=message.message_id,
+    )
+    await message.reply("👢 Исключён." if result["ok"] else "Не удалось исключить.")
+
+
+@router.message(Command("del"))
+async def cmd_delete(
+    message: Message,
+    bot: Bot,
+    app_settings: Settings,
+    chat: Chat | None,
+    user: User | None = None,
+) -> None:
+    if not await _guard(message, bot, app_settings, chat, user, need_delete=True):
+        return
+    if chat is None:
+        return
+    if not message.reply_to_message:
+        await message.reply("Ответьте на сообщение, которое нужно удалить.")
+        return
+    ok = await moderation.delete_message_safe(bot, chat.tg_id, message.reply_to_message.message_id)
+    await message.reply("🗑 Удалено." if ok else "Не удалось удалить.")

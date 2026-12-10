@@ -1,0 +1,83 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tg-admin-bot"
+version = "0.1.0"
+description = "Telegram administration bot with web control panel, moderation, gamification and AI"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "TG Admin Bot" }]
+dependencies = [
+  "aiogram>=3.22,<4",
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.30",
+  "sqlalchemy[asyncio]>=2.0.36,<3",
+  "aiosqlite>=0.20",
+  "alembic>=1.14",
+  "pydantic>=2.10,<3",
+  "pydantic-settings>=2.7",
+  "httpx>=0.28",
+  "openai>=1.60",
+  "croniter>=3.0",
+  "qdrant-client>=1.13",
+  "telethon>=1.40",
+  "argon2-cffi>=23.1",
+  "python-multipart>=0.0.20",
+  "structlog>=24.4",
+  "bleach>=6.2",
+  "qrcode[pil]>=8",
+  "pypdf>=5.0",
+  "aiofiles>=24.1",
+  "tzdata>=2024.1",
+  "python-dateutil>=2.9",
+]
+
+[project.optional-dependencies]
+rag = ["fastembed>=0.4"]
+postgres = ["asyncpg>=0.30"]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.25",
+  "pytest-cov>=6.0",
+  "respx>=0.22",
+  "hypothesis>=6.120",
+  "freezegun>=1.5",
+  "ruff>=0.9",
+  "mypy>=1.14",
+]
+
+[project.scripts]
+tgbot = "tgbot.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tgbot"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q -p no:cacheprovider"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 110
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "B008"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = false
+exclude = ["migrations"]
+
+[tool.coverage.run]
+source = ["tgbot"]
+omit = ["*/__main__.py"]

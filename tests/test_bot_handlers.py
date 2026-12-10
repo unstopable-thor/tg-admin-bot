@@ -1,0 +1,71 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+import pytest
+from aiogram.types import Chat, Message
+from aiogram.types import User as TgUser
+
+from tgbot.bot.handlers.common import cmd_help, cmd_id, cmd_start
+from tgbot.config import Settings
+from tgbot.db.models import User
+
+
+class StubBot:
+    def __init__(self) -> None:
+        self.calls: list[object] = []
+
+    async def __call__(self, method, request_timeout=None):
+        self.calls.append(method)
+        return Message(
+            message_id=2,
+            date=datetime.now(UTC),
+            chat=Chat(id=1, type="private"),
+            text="ok",
+        )
+
+
+def make_message(chat_type: str = "private", text: str = "/start") -> Message:
+    chat = Chat(id=1, type=chat_type)
+    return Message(
+        message_id=1,
+        date=datetime.now(UTC),
+        chat=chat,
+        from_user=TgUser(id=10, is_bot=False, first_name="Test"),
+        text=text,
+    )
+
+
+@pytest.mark.asyncio
+async def test_start_private_sends_panel_shortcut(settings: Settings):
+    bot = StubBot()
+    message = make_message().as_(bot)
+    user = User(id=1, tg_id=10, first_name="Test")
+    await cmd_start(message, user, settings, None, False)
+    assert len(bot.calls) == 1
+    call = bot.calls[0]
+    assert call.chat_id == 1
+    assert call.reply_markup is not None
+    assert call.reply_markup.inline_keyboard[0][0].url == settings.web_public_url
+
+
+@pytest.mark.asyncio
+async def test_start_in_group_returns_help(settings: Settings):
+    bot = StubBot()
+    message = make_message("supergroup").as_(bot)
+    user = User(id=1, tg_id=10, first_name="Test")
+    await cmd_start(message, user, settings, None, False)
+    assert len(bot.calls) == 1
+    assert "/help" in bot.calls[0].text
+
+
+@pytest.mark.asyncio
+async def test_help_and_id(settings: Settings):
+    bot = StubBot()
+    message = make_message(text="/help").as_(bot)
+    user = User(id=1, tg_id=10, first_name="Test")
+    await cmd_help(message, user)
+    await cmd_id(message, user, None)
+    assert len(bot.calls) == 2
+    assert "10" in bot.calls[1].text
+    assert "<code>" in bot.calls[1].text

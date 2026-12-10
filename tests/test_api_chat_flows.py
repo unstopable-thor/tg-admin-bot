@@ -1,0 +1,163 @@
+from __future__ import annotations
+
+import asyncio
+import shutil
+import uuid
+from datetime import date
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tgbot.app import create_app
+from tgbot.config import Settings
+from tgbot.db.models import ActivityDaily, Chat, ChatMember, ChatSettings, User
+from tgbot.db.session import Database
+from tgbot.services.ranks import seed_ranks
+from tgbot.services.seed import seed_globals
+from tgbot.utils.time import now_utc
+
+
+@pytest.fixture
+def seeded_settings() -> Settings:
+    base = Path(".tmp") / f"api-{uuid.uuid4().hex}"
+    base.mkdir(parents=True, exist_ok=True)
+    settings = Settings(
+        _env_file=None,
+        data_dir=base,
+        admin_password="test-password",
+        app_secret_key="test-secret",
+        bot_token="",
+        run_bot=False,
+        run_scheduler=False,
+        rag_enabled=False,
+        database_url=f"sqlite+aiosqlite:///{(base / 'test.db').as_posix()}",
+    )
+
+    async def seed() -> None:
+        db = Database(settings.resolved_database_url)
+        await db.create_all()
+        async with db.session_factory() as session:
+            await seed_globals(session, settings)
+            chat = Chat(tg_id=-100777000111, type="supergroup", title="API Chat")
+            session.add(chat)
+            await session.flush()
+            session.add(ChatSettings(chat_id=chat.id, timezone="Europe/Moscow"))
+            await session.flush()
+            await seed_ranks(session, chat.id)
+            user = User(tg_id=777000111, first_name="Alice", username="alice")
+            session.add(user)
+            await session.flush()
+            session.add(
+                ChatMember(
+                    chat_id=chat.id,
+                    user_id=user.id,
+                    points=150,
+                    messages_count=10,
+                    last_activity_at=now_utc(),
+                )
+            )
+            session.add(
+                ActivityDaily(
+                    chat_id=chat.id,
+                    user_id=user.id,
+                    day=date.today(),
+                    messages=10,
+                    chars=100,
+                    first_at=now_utc(),
+                    last_at=now_utc(),
+                )
+            )
+            await session.commit()
+        await db.dispose()
+
+    asyncio.run(seed())
+    try:
+        yield settings
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def test_chat_dashboard_and_settings_flow(seeded_settings: Settings):
+    with TestClient(create_app(seeded_settings)) as client:
+        login = client.post("/api/v1/auth/login", json={"password": "test-password"})
+        assert login.status_code == 200
+        csrf = login.json()["csrf_token"]
+        headers = {"X-CSRF-Token": csrf}
+
+        chats = client.get("/api/v1/chats").json()
+        assert len(chats) == 1
+        chat_id = chats[0]["id"]
+        assert chats[0]["title"] == "API Chat"
+        assert chats[0]["counts"]["members"] == 1
+
+        detail = client.get(f"/api/v1/chats/{chat_id}")
+        assert detail.status_code == 200
+        assert detail.json()["settings"]["timezone"] == "Europe/Moscow"
+
+        updated = client.patch(
+            f"/api/v1/chats/{chat_id}/settings",
+            json={"welcome_enabled": True, "welcome_text": "Hi {name}", "stopwords": ["spam"]},
+            headers=headers,
+        )
+        assert updated.status_code == 200
+        assert updated.json()["welcome_text"] == "Hi {name}"
+        assert updated.json()["stopwords"] == ["spam"]
+
+        members = client.get(f"/api/v1/chats/{chat_id}/members").json()
+        assert members["total"] == 1
+        assert members["items"][0]["display_name"] == "Alice"
+
+        assert client.get(f"/api/v1/chats/{chat_id}/inactive").status_code == 200
+        assert client.get(f"/api/v1/chats/{chat_id}/analytics?days=7").status_code == 200
+        assert client.get(f"/api/v1/chats/{chat_id}/gamification").status_code == 200
+        assert client.get(f"/api/v1/chats/{chat_id}/ai").status_code == 200
+        assert client.post(f"/api/v1/chats/{chat_id}/refresh", headers=headers).status_code == 503
+        assert client.post(f"/api/v1/chats/{chat_id}/sync", headers=headers).status_code == 503
+
+
+def test_posts_and_tagging_flow(seeded_settings: Settings):
+    with TestClient(create_app(seeded_settings)) as client:
+        login = client.post("/api/v1/auth/login", json={"password": "test-password"}).json()
+        headers = {"X-CSRF-Token": login["csrf_token"]}
+        chat_id = client.get("/api/v1/chats").json()[0]["id"]
+
+        audience = client.get(f"/api/v1/chats/{chat_id}/audience-count?audience=active")
+        assert audience.json()["count"] == 1
+
+        created = client.post(
+            "/api/v1/posts",
+            headers=headers,
+            json={
+                "title": "Hello",
+                "content_html": "<b>Hello</b>",
+                "schedule_kind": "once",
+                "run_at": "2030-01-01T10:00",
+                "timezone": "Europe/Moscow",
+                "target_chat_ids": [chat_id],
+            },
+        )
+        assert created.status_code == 200
+        post_id = created.json()["id"]
+        assert created.json()["status"] == "scheduled"
+        assert len(client.get("/api/v1/posts").json()) == 1
+        assert client.post(f"/api/v1/posts/{post_id}/pause", headers=headers).status_code == 200
+        assert client.post(f"/api/v1/posts/{post_id}/resume", headers=headers).status_code == 200
+
+        tag_run = client.post(
+            f"/api/v1/chats/{chat_id}/tag-runs",
+            headers=headers,
+            json={"audience": "active", "text": "ping"},
+        )
+        assert tag_run.status_code == 200
+        assert tag_run.json()["recipients"] == 1
+
+        draw = client.post(
+            f"/api/v1/chats/{chat_id}/randomize",
+            headers=headers,
+            json={"audience": "active", "count": 1},
+        )
+        assert draw.status_code == 200
+        assert len(draw.json()["winners"]) == 1
+
+        assert client.delete(f"/api/v1/posts/{post_id}", headers=headers).status_code == 200

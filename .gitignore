@@ -43,3 +43,37 @@ desktop.ini
 
 # Local tools
 .tools/
+
+# Local project data / runtime
+.tmp/
+.data/
+data/
+backups/
+tg_admin_bot/
+*.zip
+*.bak
+.qdrant/
+qdrant_storage/
+
+# Frontend
+node_modules/
+web/node_modules/
+web/dist/
+web/.vite/
+*.tsbuildinfo
+
+# Python build metadata
+*.egg-info/
+dist/
+build/
+
+# Artifacts
+.pnpm-store/
+pytest-cache-files-*/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+

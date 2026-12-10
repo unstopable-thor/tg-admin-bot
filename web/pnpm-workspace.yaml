@@ -1,0 +1,6 @@
+onlyBuiltDependencies:
+  - esbuild
+confirmModulesPurge: false
+verifyDepsBeforeRun: false
+nodeLinker: hoisted
+strictDepBuilds: false
