@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import time
 
 from aiogram import Bot, F, Router
@@ -248,12 +249,15 @@ async def on_group_message(
     keyword_hit = any(
         keyword.lower() in (text or "").lower() for keyword in triggers.keywords if keyword.strip()
     )
+    name = (triggers.name or "").strip()
+    name_hit = bool(name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text or "", flags=re.IGNORECASE))
     random_hit = bool(
         triggers.random_chance and (int(time.time() * 1000) % 100) < int(triggers.random_chance)
     )
     triggered = (
         (triggers.mention and _mentioned(message, username))
         or reply_to_bot
+        or name_hit
         or (keyword_hit and cfg.auto_reply)
         or (random_hit and cfg.auto_reply)
     )

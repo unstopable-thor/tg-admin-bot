@@ -127,3 +127,44 @@ async def test_reply_to_bot_bypasses_reply_trigger_and_cooldown(monkeypatch, set
         message, StubBot(), None, None, app_settings, chat, chat_settings, user
     )
     assert captured.get("force") is True
+
+
+@pytest.mark.asyncio
+async def test_bot_responds_to_name_but_not_substring(monkeypatch, settings: Settings):
+    from tgbot.bot.handlers import ai as ai_handlers
+
+    captured: list[str] = []
+
+    async def fake_generate(*args, **kwargs):
+        captured.append(args[7] if len(args) > 7 else kwargs.get("prompt", ""))
+
+    monkeypatch.setattr(ai_handlers, "_generate", fake_generate)
+    app_settings = Settings(
+        _env_file=None,
+        data_dir=".tmp/name-trigger",
+        bot_username="unstoppable_W_bot",
+        rag_enabled=False,
+    )
+    chat = DbChat(id=1, tg_id=-1001, type="supergroup", title="Test")
+    chat_settings = ChatSettings(
+        chat_id=1,
+        ai={"enabled": True, "auto_reply": False, "triggers": {"name": "бот"}},
+    )
+    user = User(id=1, tg_id=10, first_name="Test")
+
+    async def send(text: str):
+        message = Message(
+            message_id=10,
+            date=datetime.now(UTC),
+            chat=Chat(id=-1001, type="supergroup"),
+            from_user=TgUser(id=10, is_bot=False, first_name="Test"),
+            text=text,
+        )
+        await ai_handlers.on_group_message(
+            message.as_(StubBot()), StubBot(), None, None, app_settings, chat, chat_settings, user
+        )
+
+    await send("работа сегодня")
+    assert captured == []
+    await send("бот, привет")
+    assert len(captured) == 1

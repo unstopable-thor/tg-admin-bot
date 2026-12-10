@@ -114,7 +114,19 @@ export function AIPage() {
                     />
                   </div>
                 ))}
+
               </div>
+              <Field label="Имя для отклика" hint="Бот отвечает, если имя встречается отдельным словом; «работа» и «робот» не считаются">
+                <Input
+                  value={config.triggers?.name ?? 'бот'}
+                  onChange={(event) =>
+                    setConfig({
+                      ...config,
+                      triggers: { ...(config.triggers || {}), name: event.target.value },
+                    })
+                  }
+                />
+              </Field>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Контекст, сообщений"><Input type="number" value={config.context_messages} onChange={(event) => setConfig({ ...config, context_messages: Number(event.target.value) })} /></Field>
                 <Field label="Max токенов"><Input type="number" value={config.max_tokens} onChange={(event) => setConfig({ ...config, max_tokens: Number(event.target.value) })} /></Field>

@@ -150,6 +150,7 @@ class AITriggers(BaseModel):
     mention: bool = True
     reply: bool = True
     command: bool = True
+    name: str = Field(default="бот", max_length=64)
     keywords: list[str] = Field(default_factory=list)
     random_chance: int = Field(default=0, ge=0, le=100)
     private: bool = True
