@@ -117,7 +117,7 @@ React SPA ──REST/SSE──▶ FastAPI ──▶ services ──▶ SQLAlchem
 - `DATABASE_URL` (пусто = SQLite `data/bot.db`)
 - `AI_API_KEY`, `AI_MODEL` (`deepseek-flash`), `AI_REASONING_MODEL` (`deepseek-v4-pro`), `AI_VISION_MODEL`, `AI_DAILY_TOKEN_CAP`
 - `RAG_ENABLED`, `EMBEDDING_MODEL` (нужен extras `.[rag]`)
-- `YANDEX_TRAFFIC_KEY` (для автопоста пробок), `TRAFFIC_PROVIDER=yandex`, `DIGEST_CATCH_UP_MINUTES`
+- `YANDEX_TRAFFIC_KEY` (опционально; публичный информер пробок работает без ключа), `TRAFFIC_PROVIDER=yandex`, `DIGEST_CATCH_UP_MINUTES`
 - `USERBOT_ENABLED`, `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`
 
 ## Тесты и качество

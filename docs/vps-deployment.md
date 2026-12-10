@@ -279,6 +279,7 @@ AI_VISION_MODEL=
 AI_DAILY_TOKEN_CAP=100000
 
 # --- AI-дайджесты ---
+# Публичный информер Яндекс.Пробок работает без ключа; ключ опционален.
 TRAFFIC_PROVIDER=yandex
 YANDEX_TRAFFIC_KEY=
 DIGEST_CATCH_UP_MINUTES=120

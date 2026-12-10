@@ -231,11 +231,6 @@ export function DigestsPage() {
                   />
                 </Field>
 
-                {item.kind === 'traffic' && item.last_status === 'not_configured' && (
-                  <div className="rounded-xl border border-[var(--warning)]/30 bg-[var(--warning)]/10 p-3 text-xs">
-                    Нужен `YANDEX_TRAFFIC_KEY` в `.env` на VPS.
-                  </div>
-                )}
                 {item.last_error && item.last_status !== 'not_configured' && (
                   <div className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-2.5 text-[11px] text-[var(--danger)]">
                     {item.last_error}

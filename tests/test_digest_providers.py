@@ -66,21 +66,19 @@ async def test_holidays_filters_today():
     assert facts.payload["holidays"][0]["name"] == "Тестовый праздник"
 
 
-@pytest.mark.asyncio
-async def test_traffic_requires_key():
-    with pytest.raises(DigestUnavailable, match="YANDEX_TRAFFIC_KEY"):
-        await fetch_traffic("")
-
-
 @respx.mock
 @pytest.mark.asyncio
-async def test_traffic_normalizes_yandex():
-    respx.get("https://api-maps.yandex.ru/services/traffic-info/2.0/").mock(
-        return_value=httpx.Response(200, json={"traffic": {"score": 7, "level": "high"}})
+async def test_traffic_normalizes_yandex_public_xml():
+    xml = """<?xml version="1.0" encoding="utf-8"?>
+    <info><traffic><region id="213"><url>https://yandex.ru/maps/213/moscow/probki</url>
+    <level>5</level><icon>yellow</icon><time>12:47</time><hint lang="ru">Движение плотное</hint>
+    </region></traffic></info>"""
+    respx.get(url__startswith="https://export.yandex.ru/bar/reginfo.xml").mock(
+        return_value=httpx.Response(200, text=xml)
     )
-    facts = await fetch_traffic("test-key")
-    assert facts.payload["score"] == 7
-    assert facts.payload["level"] == "high"
+    facts = await fetch_traffic("")
+    assert facts.payload["score"] == 5
+    assert facts.payload["hint"] == "Движение плотное"
 
 
 @respx.mock
@@ -106,7 +104,7 @@ async def test_feeds_parse_and_filter(monkeypatch):
 @respx.mock
 @pytest.mark.asyncio
 async def test_traffic_error_does_not_leak_api_key():
-    respx.get("https://api-maps.yandex.ru/services/traffic-info/2.0/").mock(
+    respx.get(url__startswith="https://export.yandex.ru/bar/reginfo.xml").mock(
         return_value=httpx.Response(404, text="not found")
     )
     with pytest.raises(DigestUnavailable) as error:

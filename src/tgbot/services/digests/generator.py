@@ -34,8 +34,6 @@ async def fetch_digest_facts(
     if kind == "weather":
         return await fetch_weather(cfg.cities, when=when)
     if kind == "traffic":
-        if not app_settings.yandex_traffic_key:
-            raise DigestUnavailable("YANDEX_TRAFFIC_KEY не настроен")
         return await fetch_traffic(app_settings.yandex_traffic_key, when=when)
     if kind == "holidays":
         day = local_day(when, digest.timezone)
