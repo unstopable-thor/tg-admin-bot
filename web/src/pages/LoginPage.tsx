@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, Navigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Bot, KeyRound, Loader2, ShieldCheck, Sparkles, Send, Zap } from 'lucide-react'
+import { KeyRound, Loader2, ShieldCheck, Sparkles, Send, Zap } from 'lucide-react'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { useI18n } from '../i18n'
@@ -87,9 +87,11 @@ export function LoginPage() {
         <div className="absolute inset-0 bg-[radial-gradient(900px_500px_at_20%_0%,rgba(99,102,241,0.32),transparent_60%),radial-gradient(700px_400px_at_90%_80%,rgba(34,211,238,0.18),transparent_55%)]" />
         <div className="relative">
           <div className="mb-10 flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-white shadow-xl">
-              <Bot size={24} />
-            </div>
+            <img
+              src="/mjolnir.svg"
+              alt="TG Admin Bot"
+              className="h-12 w-12 rounded-2xl shadow-xl shadow-cyan-950/40"
+            />
             <div>
               <div className="text-lg font-extrabold tracking-tight">TG Admin Bot</div>
               <div className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">control center</div>
@@ -129,9 +131,7 @@ export function LoginPage() {
       <section className="flex items-center justify-center p-5">
         <div className="card w-full max-w-[420px] p-7">
           <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-white">
-              <Bot size={20} />
-            </div>
+            <img src="/mjolnir.svg" alt="TG Admin Bot" className="h-10 w-10 rounded-xl" />
             <div className="text-base font-extrabold">TG Admin Bot</div>
           </div>
           <h2 className="text-2xl font-extrabold tracking-tight">{t('login.title')}</h2>

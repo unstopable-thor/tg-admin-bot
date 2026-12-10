@@ -3,7 +3,6 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   BarChart3,
-  Bot,
   CalendarClock,
   ChevronDown,
   Languages,
@@ -98,9 +97,11 @@ export function Layout() {
         )}
       >
         <div className="mb-6 flex items-center gap-3 px-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-white shadow-lg">
-            <Bot size={21} />
-          </div>
+          <img
+            src="/mjolnir.svg"
+            alt="TG Admin Bot"
+            className="h-10 w-10 rounded-xl shadow-lg shadow-cyan-950/40"
+          />
           <div>
             <div className="text-[15px] font-extrabold tracking-tight">TG Admin</div>
             <div className="text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]">control center</div>

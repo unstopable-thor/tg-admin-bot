@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">Mjolnir — TG Admin Bot</title>
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#111c33"/>
+      <stop offset="0.55" stop-color="#172554"/>
+      <stop offset="1" stop-color="#0e7490"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="12" y1="10" x2="52" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="0.42" stop-color="#cbd5e1"/>
+      <stop offset="1" stop-color="#64748b"/>
+    </linearGradient>
+    <linearGradient id="handle" x1="29" y1="28" x2="35" y2="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b45309"/>
+      <stop offset="0.5" stop-color="#78350f"/>
+      <stop offset="1" stop-color="#451a03"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="42" y1="34" x2="36" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fef08a"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <circle cx="32" cy="32" r="24.5" fill="none" stroke="#38bdf8" stroke-opacity=".18"/>
+  <circle cx="32" cy="32" r="20.5" fill="none" stroke="#38bdf8" stroke-opacity=".1" stroke-dasharray="3 5"/>
+
+  <!-- handle -->
+  <rect x="28.5" y="27" width="7" height="27" rx="3.5" fill="url(#handle)"/>
+  <path d="M29.5 32h5M29.5 37h5M30 47h4" stroke="#f59e0b" stroke-opacity=".55" stroke-width="1.2" stroke-linecap="round"/>
+  <rect x="27" y="51" width="10" height="5" rx="2.5" fill="#92400e"/>
+
+  <!-- hammer head -->
+  <path d="M15 14.5c.3-2.6 2.2-4.5 5-4.5h24c2.8 0 4.7 1.9 5 4.5l2.7 9.7c.5 1.9-.9 3.8-2.9 3.8H15.2c-2 0-3.4-1.9-2.9-3.8L15 14.5Z" fill="url(#steel)" stroke="#e2e8f0" stroke-width="1.1"/>
+  <path d="M15.5 20.5h33" stroke="#94a3b8" stroke-width="1" stroke-opacity=".8"/>
+  <rect x="10.5" y="18.5" width="5" height="9" rx="2.2" fill="#7dd3fc"/>
+  <rect x="48.5" y="18.5" width="5" height="9" rx="2.2" fill="#7dd3fc"/>
+
+  <!-- Norse knot / rune -->
+  <path d="M23.5 15.5 27 19.5l4.5-6 4.5 6 4-4.5" fill="none" stroke="#0f172a" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".6"/>
+  <circle cx="31.5" cy="20.5" r="1.9" fill="#fbbf24"/>
+
+  <!-- lightning -->
+  <path d="M47.5 33.5 40 45h5.1l-4.6 10" fill="none" stroke="url(#spark)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M16 34.5h5M13.5 39h4" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".7"/>
+</svg>
