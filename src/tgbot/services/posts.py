@@ -15,6 +15,7 @@ from aiogram.types import (
     InputMediaPhoto,
     InputMediaVideo,
 )
+from dateutil.relativedelta import relativedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +23,7 @@ from tgbot.config import Settings
 from tgbot.db.models import Chat, PostDelivery, PostTarget, ScheduledPost
 from tgbot.services.common import write_audit
 from tgbot.utils.text import sanitize_telegram_html, truncate
-from tgbot.utils.time import next_cron_run, now_utc
+from tgbot.utils.time import as_naive_utc, next_cron_run, now_utc, to_tz
 
 CAPTION_LIMIT = 1024
 
@@ -43,10 +44,54 @@ def build_buttons(rows: list[list[dict[str, Any]]] | None) -> InlineKeyboardMark
     return InlineKeyboardMarkup(inline_keyboard=keyboard) if keyboard else None
 
 
+def _next_calendar_run(post: ScheduledPost, base: datetime) -> datetime | None:
+    if post.run_at is None:
+        return None
+    anchor = to_tz(post.run_at, post.timezone)
+    local_now = to_tz(base, post.timezone)
+    candidate = anchor
+    if post.schedule_kind == "daily":
+        if candidate <= local_now:
+            candidate += timedelta(days=(local_now.date() - candidate.date()).days)
+            if candidate <= local_now:
+                candidate += timedelta(days=1)
+        return as_naive_utc(candidate)
+    if post.schedule_kind == "weekly":
+        if candidate <= local_now:
+            candidate += timedelta(weeks=max(0, (local_now.date() - candidate.date()).days // 7))
+            while candidate <= local_now:
+                candidate += timedelta(weeks=1)
+        return as_naive_utc(candidate)
+    if post.schedule_kind == "monthly":
+        months = max(
+            0,
+            (local_now.year - anchor.year) * 12 + (local_now.month - anchor.month),
+        )
+        candidate = anchor + relativedelta(months=months)
+        while candidate <= local_now:
+            months += 1
+            candidate = anchor + relativedelta(months=months)
+        return as_naive_utc(candidate)
+    return None
+
+
 def compute_next_run(post: ScheduledPost, *, base: datetime | None = None) -> datetime | None:
     base = base or now_utc()
     if post.schedule_kind == "once":
         return post.run_at
+    if post.schedule_kind in {"daily", "weekly", "monthly"}:
+        return _next_calendar_run(post, base)
+    if post.schedule_kind == "dates":
+        candidates: list[datetime] = []
+        for value in post.run_dates or []:
+            try:
+                parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            parsed = as_naive_utc(parsed)
+            if parsed > base:
+                candidates.append(parsed)
+        return min(candidates) if candidates else None
     if post.schedule_kind == "interval":
         interval = max(60, int(post.interval_seconds or 0))
         anchor = post.next_run_at or post.run_at or base
@@ -67,7 +112,7 @@ def schedule_post(post: ScheduledPost, *, base: datetime | None = None) -> None:
         post.next_run_at = post.run_at or base + timedelta(seconds=int(post.interval_seconds or 0))
         if post.next_run_at <= base:
             post.next_run_at = compute_next_run(post, base=base)
-    elif post.schedule_kind == "cron":
+    elif post.schedule_kind in {"daily", "weekly", "monthly", "dates", "cron"}:
         post.next_run_at = compute_next_run(post, base=base)
     post.status = "scheduled" if post.next_run_at else "draft"
 
@@ -225,7 +270,12 @@ async def deliver_post(
     else:
         nxt = compute_next_run(post, base=now_utc())
         post.next_run_at = nxt
-        post.status = "scheduled" if nxt else "failed"
+        if nxt:
+            post.status = "scheduled"
+        elif post.schedule_kind == "dates":
+            post.status = "sent" if sent else "failed"
+        else:
+            post.status = "failed"
     await session.flush()
     return {"ok": sent > 0, "sent": sent, "failed": failed, "error": post.last_error}
 
@@ -261,7 +311,10 @@ async def process_due_posts(bot: Bot, session: AsyncSession, *, settings: Settin
             post.status = "missed" if post.schedule_kind == "once" else "scheduled"
             if post.schedule_kind != "once":
                 post.next_run_at = compute_next_run(post, base=now_utc())
-                post.status = "scheduled"
+                if not post.next_run_at and post.schedule_kind == "dates":
+                    post.status = "missed"
+                else:
+                    post.status = "scheduled" if post.next_run_at else "failed"
             await session.flush()
             continue
         result = await deliver_post(bot, session, post, settings=settings)
@@ -316,6 +369,7 @@ def post_public(post: ScheduledPost, targets: list[int] | None = None) -> dict[s
         "silent": post.silent,
         "schedule_kind": post.schedule_kind,
         "run_at": post.run_at.isoformat() if post.run_at else None,
+        "run_dates": post.run_dates or [],
         "interval_seconds": post.interval_seconds,
         "cron_expr": post.cron_expr,
         "timezone": post.timezone,

@@ -15,13 +15,36 @@ const emptyForm = {
   buttons: [] as { label: string; url: string }[],
   disable_preview: false,
   silent: false,
-  schedule_kind: 'once' as 'once' | 'interval' | 'cron',
+  schedule_kind: 'once' as
+    | 'once'
+    | 'daily'
+    | 'weekly'
+    | 'monthly'
+    | 'dates'
+    | 'interval'
+    | 'cron',
   run_at: '',
+  run_dates: [] as string[],
   interval_seconds: 3600,
   cron_expr: '0 10 * * *',
   timezone: 'Europe/Moscow',
   target_chat_ids: [] as number[],
   catch_up_minutes: 60,
+}
+
+function localDateTimeNow(): string {
+  const now = new Date()
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset())
+  return now.toISOString().slice(0, 16)
+}
+
+function splitLocalDateTime(value: string): { date: string; time: string } {
+  const [date = '', time = ''] = (value || '').split('T')
+  return { date, time: time.slice(0, 5) || '10:00' }
+}
+
+function joinLocalDateTime(date: string, time: string): string {
+  return date ? `${date}T${time || '10:00'}` : ''
 }
 
 export function PostsPage() {
@@ -70,6 +93,7 @@ export function PostsPage() {
       silent: post.silent,
       schedule_kind: post.schedule_kind,
       run_at: isoToLocalInput(post.run_at, post.timezone),
+      run_dates: (post.run_dates || []).map((value) => isoToLocalInput(value, post.timezone)),
       interval_seconds: post.interval_seconds || 3600,
       cron_expr: post.cron_expr || '0 10 * * *',
       timezone: post.timezone,
@@ -264,22 +288,122 @@ export function PostsPage() {
             <Card title="Расписание" padded>
               <div className="space-y-3">
                 <Field label="Тип">
-                  <Select value={form.schedule_kind} onChange={(event) => setForm({ ...form, schedule_kind: event.target.value })}>
+                  <Select
+                    value={form.schedule_kind}
+                    onChange={(event) => {
+                      const kind = event.target.value
+                      setForm((current: any) => ({
+                        ...current,
+                        schedule_kind: kind,
+                        run_dates:
+                          kind === 'dates' && !(current.run_dates || []).length
+                            ? [localDateTimeNow()]
+                            : current.run_dates,
+                      }))
+                    }}
+                  >
                     <option value="once">Один раз</option>
+                    <option value="daily">Ежедневно</option>
+                    <option value="weekly">Еженедельно</option>
+                    <option value="monthly">Ежемесячно</option>
+                    <option value="dates">Выбранные даты</option>
                     <option value="interval">Интервал</option>
                     <option value="cron">Cron</option>
                   </Select>
                 </Field>
-                {form.schedule_kind === 'once' && (
-                  <Field label="Дата и время"><Input type="datetime-local" value={form.run_at} onChange={(event) => setForm({ ...form, run_at: event.target.value })} /></Field>
+
+                {(form.schedule_kind === 'once' ||
+                  form.schedule_kind === 'daily' ||
+                  form.schedule_kind === 'weekly' ||
+                  form.schedule_kind === 'monthly') && (
+                  <Field
+                    label="Дата и время первого запуска"
+                    hint={
+                      form.schedule_kind === 'daily'
+                        ? 'Далее каждый день в это же время'
+                        : form.schedule_kind === 'weekly'
+                          ? 'День недели берётся из выбранной даты'
+                          : form.schedule_kind === 'monthly'
+                            ? 'День месяца берётся из выбранной даты'
+                            : undefined
+                    }
+                  >
+                    <Input
+                      type="datetime-local"
+                      value={form.run_at}
+                      onChange={(event) => setForm({ ...form, run_at: event.target.value })}
+                    />
+                  </Field>
                 )}
+
+                {form.schedule_kind === 'dates' && (
+                  <Field label="Даты публикации" hint="Можно выбрать несколько дат; время задаётся у каждой даты">
+                    <div className="space-y-2">
+                      {(form.run_dates || []).map((value: string, index: number) => {
+                        const parts = splitLocalDateTime(value)
+                        return (
+                          <div key={index} className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                            <Input
+                              type="date"
+                              value={parts.date}
+                              onChange={(event) => {
+                                const next = [...form.run_dates]
+                                next[index] = joinLocalDateTime(event.target.value, parts.time)
+                                setForm({ ...form, run_dates: next })
+                              }}
+                            />
+                            <Input
+                              type="time"
+                              value={parts.time}
+                              onChange={(event) => {
+                                const next = [...form.run_dates]
+                                next[index] = joinLocalDateTime(parts.date, event.target.value)
+                                setForm({ ...form, run_dates: next })
+                              }}
+                            />
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              onClick={() =>
+                                setForm({
+                                  ...form,
+                                  run_dates: form.run_dates.filter((_: string, i: number) => i !== index),
+                                })
+                              }
+                              icon={<Trash2 size={12} />}
+                            />
+                          </div>
+                        )
+                      })}
+                      <Button
+                        size="sm"
+                        onClick={() => setForm({ ...form, run_dates: [...(form.run_dates || []), localDateTimeNow()] })}
+                        icon={<Plus size={13} />}
+                      >
+                        Добавить дату
+                      </Button>
+                    </div>
+                  </Field>
+                )}
+
                 {form.schedule_kind === 'interval' && (
-                  <Field label="Интервал, сек"><Input type="number" min={60} value={form.interval_seconds} onChange={(event) => setForm({ ...form, interval_seconds: Number(event.target.value) })} /></Field>
+                  <Field label="Интервал, сек">
+                    <Input
+                      type="number"
+                      min={60}
+                      value={form.interval_seconds}
+                      onChange={(event) => setForm({ ...form, interval_seconds: Number(event.target.value) })}
+                    />
+                  </Field>
                 )}
                 {form.schedule_kind === 'cron' && (
-                  <Field label="Cron (5 полей)" hint="Например: 0 10 * * * — каждый день в 10:00"><Input value={form.cron_expr} onChange={(event) => setForm({ ...form, cron_expr: event.target.value })} /></Field>
+                  <Field label="Cron (5 полей)" hint="Например: 0 10 * * * — каждый день в 10:00">
+                    <Input value={form.cron_expr} onChange={(event) => setForm({ ...form, cron_expr: event.target.value })} />
+                  </Field>
                 )}
-                <Field label="Часовой пояс"><Input value={form.timezone} onChange={(event) => setForm({ ...form, timezone: event.target.value })} /></Field>
+                <Field label="Часовой пояс">
+                  <Input value={form.timezone} onChange={(event) => setForm({ ...form, timezone: event.target.value })} />
+                </Field>
               </div>
             </Card>
 

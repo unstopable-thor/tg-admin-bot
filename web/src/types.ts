@@ -116,8 +116,9 @@ export interface Post {
   buttons: any[]
   disable_preview: boolean
   silent: boolean
-  schedule_kind: 'once' | 'interval' | 'cron'
+  schedule_kind: 'once' | 'daily' | 'weekly' | 'monthly' | 'dates' | 'interval' | 'cron'
   run_at: string | null
+  run_dates: string[]
   interval_seconds: number | null
   cron_expr: string | null
   timezone: string

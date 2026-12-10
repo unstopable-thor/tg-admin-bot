@@ -336,3 +336,28 @@ def test_owner_user_creation_validation(seeded_settings: Settings):
             ).status_code
             == 409
         )
+
+
+def test_create_post_with_selected_dates(seeded_settings: Settings):
+    with TestClient(create_app(seeded_settings)) as client:
+        login = client.post("/api/v1/auth/login", json={"password": "test-password"})
+        headers = {"X-CSRF-Token": login.json()["csrf_token"]}
+        chat_id = client.get("/api/v1/chats").json()[0]["id"]
+        created = client.post(
+            "/api/v1/posts",
+            headers=headers,
+            json={
+                "title": "Multi dates",
+                "content_html": "<b>Dates</b>",
+                "schedule_kind": "dates",
+                "run_dates": ["2030-01-01T10:00", "2030-01-05T18:30"],
+                "timezone": "Europe/Moscow",
+                "target_chat_ids": [chat_id],
+            },
+        )
+        assert created.status_code == 200
+        data = created.json()
+        assert data["schedule_kind"] == "dates"
+        assert len(data["run_dates"]) == 2
+        assert data["next_run_at"]
+        assert client.delete(f"/api/v1/posts/{data['id']}", headers=headers).status_code == 200

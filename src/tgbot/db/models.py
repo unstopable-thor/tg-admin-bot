@@ -505,8 +505,11 @@ class ScheduledPost(Base):
     buttons: Mapped[list[list[dict[str, Any]]]] = mapped_column(JSON, default=list)
     disable_preview: Mapped[bool] = mapped_column(Boolean, default=False)
     silent: Mapped[bool] = mapped_column(Boolean, default=False)
-    schedule_kind: Mapped[str] = mapped_column(String(16), default="once")  # once|interval|cron
+    schedule_kind: Mapped[str] = mapped_column(
+        String(16), default="once"
+    )  # once|daily|weekly|monthly|dates|interval|cron
     run_at: Mapped[datetime | None] = mapped_column(DateTime)
+    run_dates: Mapped[list[str] | None] = mapped_column(JSON, default=list)
     interval_seconds: Mapped[int | None] = mapped_column(Integer)
     cron_expr: Mapped[str | None] = mapped_column(String(128))
     timezone: Mapped[str] = mapped_column(String(64), default="Europe/Moscow")

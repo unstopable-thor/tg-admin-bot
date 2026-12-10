@@ -31,6 +31,6 @@ def test_stamp_head_sets_alembic_revision():
             rows = connection.execute("select version_num from alembic_version").fetchall()
         finally:
             connection.close()
-        assert rows == [("d2e3f4a5b6c7",)]
+        assert rows == [("e3f4a5b6c7d8",)]
     finally:
         shutil.rmtree(base, ignore_errors=True)

@@ -47,8 +47,9 @@ class PostBody(BaseModel):
     buttons: list[list[dict[str, Any]]] = Field(default_factory=list)
     disable_preview: bool = False
     silent: bool = False
-    schedule_kind: Literal["once", "interval", "cron"] = "once"
+    schedule_kind: Literal["once", "daily", "weekly", "monthly", "dates", "interval", "cron"] = "once"
     run_at: str | None = None
+    run_dates: list[str] = Field(default_factory=list, max_length=100)
     interval_seconds: int | None = None
     cron_expr: str | None = None
     timezone: str = "Europe/Moscow"
@@ -111,13 +112,24 @@ def _validate_schedule(body: PostBody) -> None:
         ZoneInfo(body.timezone)
     except Exception as exc:
         raise HTTPException(status_code=422, detail="Неизвестный часовой пояс") from exc
-    if body.schedule_kind == "once" and not body.run_at:
+    if body.schedule_kind in {"once", "daily", "weekly", "monthly"} and not body.run_at:
         raise HTTPException(status_code=422, detail="Укажите дату и время")
+    if body.schedule_kind == "dates" and not body.run_dates:
+        raise HTTPException(status_code=422, detail="Добавьте хотя бы одну дату")
     if body.schedule_kind == "interval" and (not body.interval_seconds or body.interval_seconds < 60):
         raise HTTPException(status_code=422, detail="Интервал должен быть не меньше 60 секунд")
     if body.schedule_kind == "cron":
         if not body.cron_expr or not croniter.is_valid(body.cron_expr):
             raise HTTPException(status_code=422, detail="Некорректное cron-выражение")
+
+
+def _parse_run_dates(values: list[str], tz_name: str) -> list[str]:
+    result: set[str] = set()
+    for value in values:
+        parsed = _parse_run_at(value, tz_name)
+        if parsed is not None:
+            result.add(parsed.isoformat())
+    return sorted(result)
 
 
 async def _apply(session, post: ScheduledPost, body: PostBody) -> None:
@@ -129,6 +141,7 @@ async def _apply(session, post: ScheduledPost, body: PostBody) -> None:
     post.silent = body.silent
     post.schedule_kind = body.schedule_kind
     post.run_at = _parse_run_at(body.run_at, body.timezone)
+    post.run_dates = _parse_run_dates(body.run_dates, body.timezone)
     post.interval_seconds = body.interval_seconds
     post.cron_expr = body.cron_expr
     post.timezone = body.timezone
