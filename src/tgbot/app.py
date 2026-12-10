@@ -278,7 +278,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if settings.is_production and not request.url.path.startswith("/api/docs"):
             response.headers.setdefault(
                 "Content-Security-Policy",
-                "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; "
+                "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://telegram.org; "
                 "style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; "
                 "connect-src 'self' https://telegram.org https://oauth.telegram.org; "
                 "frame-src https://telegram.org https://oauth.telegram.org; "

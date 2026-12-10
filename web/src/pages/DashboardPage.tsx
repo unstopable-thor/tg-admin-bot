@@ -89,16 +89,18 @@ export function DashboardPage() {
           {health.data && (
             <div className="space-y-3">
               <StatusRow
-                ok={health.data.bot.enabled && health.data.bot.polling_active}
+                ok={health.data.bot.enabled && (health.data.bot.polling_active || health.data.bot.mode === 'webhook')}
                 title="Telegram-бот"
                 text={
-                  health.data.bot.polling_active
-                    ? `@${health.data.bot.username || 'bot'} · polling`
-                    : health.data.bot.polling_conflict
-                      ? 'Конфликт: другой экземпляр использует этот токен'
-                      : health.data.bot.token_configured
-                        ? 'Токен есть, polling запускается'
-                        : 'Токен не задан'
+                  health.data.bot.mode === 'webhook'
+                    ? `@${health.data.bot.username || 'bot'} · webhook`
+                    : health.data.bot.polling_active
+                      ? `@${health.data.bot.username || 'bot'} · polling`
+                      : health.data.bot.polling_conflict
+                        ? 'Конфликт: другой экземпляр использует этот токен'
+                        : health.data.bot.token_configured
+                          ? 'Токен есть, polling запускается'
+                          : 'Токен не задан'
                 }
               />
               <StatusRow
