@@ -2,7 +2,7 @@
 
 ## Автоматические проверки
 
-- [x] `pytest` — 77 backend tests
+- [x] `pytest` — 78 backend tests
 - [x] `pnpm test` — 7 frontend tests
 - [x] `ruff check src tests`
 - [x] `ruff format --check src tests`

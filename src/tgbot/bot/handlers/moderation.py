@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import re
 
-from aiogram import Bot, F, Router
-from aiogram.filters import Command
+from aiogram import Bot, Router
+from aiogram.filters import BaseFilter, Command
 from aiogram.types import Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -321,7 +321,12 @@ _TEXT_ACTIONS = {
 }
 
 
-@router.message(F.chat.type.in_({"group", "supergroup"}))
+class TextModerationFilter(BaseFilter):
+    async def __call__(self, message: Message) -> bool:
+        return bool(message.text and _TEXT_COMMAND_RE.match(message.text.strip()))
+
+
+@router.message(TextModerationFilter())
 async def on_text_moderation(
     message: Message,
     bot: Bot,

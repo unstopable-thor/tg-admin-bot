@@ -205,3 +205,25 @@ async def test_text_moderation_commands_parse_target_and_duration(monkeypatch, s
         message, bot, None, app_settings, chat, chat_settings, user, is_admin=False
     )
     assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_text_moderation_filter_does_not_swallow_chat():
+    from tgbot.bot.handlers.moderation import TextModerationFilter
+
+    chat = Chat(id=-1001, type="supergroup")
+
+    def msg(text: str) -> Message:
+        return Message(
+            message_id=30,
+            date=datetime.now(UTC),
+            chat=chat,
+            from_user=TgUser(id=10, is_bot=False, first_name="Test"),
+            text=text,
+        )
+
+    flt = TextModerationFilter()
+    assert await flt(msg("бот, привет")) is False
+    assert await flt(msg("работа сегодня")) is False
+    assert await flt(msg("мут 7582401518 5")) is True
+    assert await flt(msg("бот, бан 7582401518 10")) is True
