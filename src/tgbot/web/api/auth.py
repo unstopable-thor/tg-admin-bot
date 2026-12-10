@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
+from tgbot.utils.security import verify_password
 from tgbot.web.auth import (
     CtxDep,
     DbDep,
@@ -32,6 +33,7 @@ async def auth_config(request: Request) -> dict:
 
 
 class LoginRequest(BaseModel):
+    login: str | None = None
     password: str
 
 
@@ -45,6 +47,7 @@ def _auth_response(request: Request, user, csrf: str) -> dict:
         "user": {
             "id": user.id,
             "tg_id": user.tg_id,
+            "login": user.login,
             "username": user.username,
             "display_name": user.display_name,
             "role": user.role,
@@ -67,6 +70,18 @@ async def login(
     ctx: CtxDep,
 ) -> dict:
     rate_limit_login(request, ctx.settings)
+    if body.login and body.login.strip():
+        from sqlalchemy import select
+
+        from tgbot.db.models import WebUser
+
+        user = (
+            await session.execute(select(WebUser).where(WebUser.login == body.login.strip().lower()))
+        ).scalar_one_or_none()
+        if user is None or not user.is_active or not verify_password(body.password, user.password_hash):
+            raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+        row = await create_session(session, ctx.settings, user, request=request, response=response)
+        return _auth_response(request, user, row.csrf_token)
     if not password_login_available(ctx.settings):
         raise HTTPException(status_code=400, detail="Вход по паролю не настроен")
     if not check_password(ctx.settings, body.password):

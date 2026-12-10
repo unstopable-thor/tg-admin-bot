@@ -26,6 +26,7 @@ export function LoginPage() {
   const location = useLocation()
   const { push } = useToast()
   const [password, setPassword] = useState('')
+  const [login, setLogin] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const widgetRef = useRef<HTMLDivElement>(null)
@@ -71,7 +72,7 @@ export function LoginPage() {
     setLoading(true)
     setError('')
     try {
-      await loginPassword(password)
+      await loginPassword(login, password)
       const from = (location.state as { from?: string } | null)?.from || '/'
       navigate(from, { replace: true })
     } catch (err: any) {
@@ -152,6 +153,14 @@ export function LoginPage() {
 
           {flags?.password_login && (
             <form onSubmit={submit} className="mt-5 space-y-4">
+              <Field label={t('login.login')} hint={t('login.loginHint')}>
+                <Input
+                  value={login}
+                  onChange={(event) => setLogin(event.target.value)}
+                  placeholder={t('login.loginPlaceholder')}
+                  autoComplete="username"
+                />
+              </Field>
               <Field label={t('login.password')}>
                 <Input
                   type="password"

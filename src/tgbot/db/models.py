@@ -140,6 +140,7 @@ class WebUser(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     tg_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
+    login: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     username: Mapped[str | None] = mapped_column(String(64))
     display_name: Mapped[str] = mapped_column(String(128), default="Owner")
     role: Mapped[str] = mapped_column(String(16), default="owner")  # owner | admin | viewer

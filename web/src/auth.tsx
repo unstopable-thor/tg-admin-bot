@@ -11,7 +11,7 @@ interface AuthState {
 
 interface AuthContextValue extends AuthState {
   csrf: string
-  loginPassword: (password: string) => Promise<void>
+  loginPassword: (login: string, password: string) => Promise<void>
   loginTelegram: (payload: Record<string, string>) => Promise<void>
   logout: () => Promise<void>
   refresh: () => Promise<void>
@@ -49,8 +49,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [load])
 
   const loginPassword = useCallback(
-    async (password: string) => {
-      const payload = await api.post<{ user: User; csrf_token: string; flags: Flags }>('/auth/login', { password })
+    async (login: string, password: string) => {
+      const payload = await api.post<{ user: User; csrf_token: string; flags: Flags }>('/auth/login', {
+        login: login.trim() || null,
+        password,
+      })
       apply(payload)
     },
     [apply],

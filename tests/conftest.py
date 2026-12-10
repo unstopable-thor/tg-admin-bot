@@ -13,6 +13,13 @@ from tgbot.config import Settings
 from tgbot.db.session import Database
 
 
+@pytest.fixture(autouse=True)
+def clear_login_rate_limit() -> None:
+    from tgbot.web import auth
+
+    auth._login_attempts.clear()
+
+
 @pytest.fixture
 def settings() -> Settings:
     base = Path(".tmp") / f"test-{uuid.uuid4().hex}"

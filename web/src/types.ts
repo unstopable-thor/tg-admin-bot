@@ -3,6 +3,7 @@ export type Role = 'owner' | 'admin' | 'viewer'
 export interface User {
   id: number
   tg_id: number | null
+  login?: string | null
   username: string | null
   display_name: string
   role: Role

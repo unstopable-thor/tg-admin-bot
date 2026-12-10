@@ -258,10 +258,12 @@ def web_user_public(user: WebUser) -> dict[str, Any]:
     return {
         "id": user.id,
         "tg_id": user.tg_id,
+        "login": user.login,
         "username": user.username,
         "display_name": user.display_name,
         "role": user.role,
         "is_active": user.is_active,
+        "has_password": bool(user.password_hash),
         "last_login_at": dt(user.last_login_at),
     }
 

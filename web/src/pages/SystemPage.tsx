@@ -1,15 +1,38 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, Database, Download, KeyRound, LogIn, RefreshCw, Save, ShieldCheck, Smartphone } from 'lucide-react'
+import { Bot, Database, Download, KeyRound, LogIn, Pencil, Plus, RefreshCw, Save, ShieldCheck, Smartphone, Trash2 } from 'lucide-react'
 import { api } from '../api'
 import { useAuth } from '../auth'
+import { useChat } from '../chat'
 import { useI18n } from '../i18n'
 import { fmtDate } from '../lib'
-import { Badge, Button, Card, Empty, Field, Input, PageHeader, Spinner, Textarea, useToast } from '../ui'
+import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, useToast } from '../ui'
+
+type UserForm = {
+  id?: number
+  login: string
+  password: string
+  tg_id: string
+  display_name: string
+  role: 'admin' | 'viewer'
+  is_active: boolean
+  chat_ids: number[]
+}
+
+const emptyUserForm: UserForm = {
+  login: '',
+  password: '',
+  tg_id: '',
+  display_name: '',
+  role: 'admin',
+  is_active: true,
+  chat_ids: [],
+}
 
 export function SystemPage() {
   const { t } = useI18n()
   const { user } = useAuth()
+  const { chats } = useChat()
   const { push } = useToast()
   const queryClient = useQueryClient()
   const isOwner = user?.role === 'owner'
@@ -17,7 +40,7 @@ export function SystemPage() {
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
   const [blacklist, setBlacklist] = useState('')
-  const [newUser, setNewUser] = useState({ tg_id: '', display_name: '', role: 'admin' })
+  const [userForm, setUserForm] = useState<UserForm | null>(null)
   const [qr, setQr] = useState<any>(null)
 
   const health = useQuery({ queryKey: ['health'], queryFn: () => api.get<any>('/system/health') })
@@ -103,19 +126,68 @@ export function SystemPage() {
     },
     onError: (error: any) => push(error?.message || 'Ошибка', 'error'),
   })
-  const createUser = useMutation({
-    mutationFn: () => api.post(`/system/web-users`, {
-      tg_id: newUser.tg_id ? Number(newUser.tg_id) : null,
-      display_name: newUser.display_name || 'Администратор',
-      role: newUser.role,
-    }),
+  const saveUser = useMutation({
+    mutationFn: () => {
+      if (!userForm) throw new Error('Форма не открыта')
+      const payload: Record<string, any> = {
+        login: userForm.login.trim() || null,
+        tg_id: userForm.tg_id.trim() ? Number(userForm.tg_id) : null,
+        display_name: userForm.display_name.trim() || 'Администратор',
+        role: userForm.role,
+        is_active: userForm.is_active,
+        chat_ids: userForm.chat_ids,
+      }
+      if (userForm.password) payload.password = userForm.password
+      return userForm.id
+        ? api.patch(`/system/web-users/${userForm.id}`, payload)
+        : api.post('/system/web-users', payload)
+    },
     onSuccess: () => {
-      push('Пользователь добавлен', 'success')
-      setNewUser({ tg_id: '', display_name: '', role: 'admin' })
+      push(userForm?.id ? 'Администратор обновлён' : 'Администратор создан', 'success')
+      setUserForm(null)
       queryClient.invalidateQueries({ queryKey: ['web-users'] })
     },
     onError: (error: any) => push(error?.message || 'Ошибка', 'error'),
   })
+
+  const toggleUser = useMutation({
+    mutationFn: (item: any) =>
+      api.patch(`/system/web-users/${item.id}`, { is_active: !item.is_active }),
+    onSuccess: () => {
+      push('Доступ обновлён', 'success')
+      queryClient.invalidateQueries({ queryKey: ['web-users'] })
+    },
+    onError: (error: any) => push(error?.message || 'Ошибка', 'error'),
+  })
+
+  const deleteUser = useMutation({
+    mutationFn: (id: number) => api.del(`/system/web-users/${id}`),
+    onSuccess: () => {
+      push('Администратор удалён', 'success')
+      queryClient.invalidateQueries({ queryKey: ['web-users'] })
+    },
+    onError: (error: any) => push(error?.message || 'Ошибка', 'error'),
+  })
+
+  const openCreateUser = () => {
+    setUserForm({ ...emptyUserForm, chat_ids: chats.map((chat) => chat.id) })
+  }
+
+  const openEditUser = (item: any) => {
+    if (item.role === 'owner') return
+    setUserForm({
+      id: item.id,
+      login: item.login || '',
+      password: '',
+      tg_id: item.tg_id ? String(item.tg_id) : '',
+      display_name: item.display_name || '',
+      role: item.role === 'viewer' ? 'viewer' : 'admin',
+      is_active: item.is_active,
+      chat_ids: item.chat_ids || [],
+    })
+  }
+
+
 
   return (
     <div>
@@ -210,30 +282,106 @@ export function SystemPage() {
           )}
 
           {isOwner && (
-            <Card title="Доступы в веб" subtitle="Администраторы панели">
+            <Card
+              title="Доступы в веб"
+              subtitle="Владелец и администраторы панели"
+              actions={<Button size="sm" variant="primary" onClick={openCreateUser} icon={<Plus size={13} />}>Добавить</Button>}
+            >
               {usersQuery.isLoading ? <Spinner /> : (
                 <div className="space-y-2">
                   {usersQuery.data?.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2 text-xs">
-                      <div>
-                        <div className="font-semibold">{item.display_name}</div>
-                        <div className="text-[10px] text-[var(--muted)]">{item.tg_id ?? 'без Telegram ID'} · {fmtDate(item.last_login_at)}</div>
+                    <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2.5 text-xs">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 font-semibold">
+                          {item.display_name}
+                          {item.id === user?.id && <Badge tone="accent">вы</Badge>}
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-[var(--muted)]">
+                          {item.login ? `логин: ${item.login}` : 'вход по Telegram'} · {item.tg_id ? `TG ${item.tg_id}` : 'без TG'} · {item.role === 'owner' ? 'все чаты' : `чатов: ${item.chat_ids?.length ?? 0}`}
+                        </div>
+                        <div className="text-[10px] text-[var(--muted)]">последний вход: {fmtDate(item.last_login_at)}</div>
                       </div>
-                      <Badge tone={item.role === 'owner' ? 'accent' : 'default'}>{item.role}</Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone={item.role === 'owner' ? 'accent' : 'default'}>{item.role}</Badge>
+                        <Badge tone={item.is_active ? 'success' : 'danger'}>{item.is_active ? 'активен' : 'отключён'}</Badge>
+                        {item.role !== 'owner' && (
+                          <>
+                            <Button size="sm" onClick={() => openEditUser(item)} icon={<Pencil size={12} />} />
+                            <Button size="sm" onClick={() => toggleUser.mutate(item)}>{item.is_active ? 'Отключить' : 'Включить'}</Button>
+                            {item.id !== user?.id && (
+                              <Button size="sm" variant="danger" onClick={() => deleteUser.mutate(item.id)} icon={<Trash2 size={12} />} />
+                            )}
+                          </>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
               )}
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <Input placeholder="Telegram ID" value={newUser.tg_id} onChange={(event) => setNewUser({ ...newUser, tg_id: event.target.value })} />
-                <Input placeholder="Имя" value={newUser.display_name} onChange={(event) => setNewUser({ ...newUser, display_name: event.target.value })} />
-                <select className="select" value={newUser.role} onChange={(event) => setNewUser({ ...newUser, role: event.target.value })}>
-                  <option value="admin">admin</option>
-                  <option value="viewer">viewer</option>
-                </select>
-                <Button size="sm" onClick={() => createUser.mutate()} loading={createUser.isPending}>Добавить</Button>
+              <div className="mt-3 text-[10px] leading-relaxed text-[var(--muted)]">
+                Администратор входит по своему логину и паролю. Для Telegram-входа укажите Telegram ID при создании.
               </div>
             </Card>
+          )}
+
+          {userForm && (
+            <Modal
+              open
+              onClose={() => setUserForm(null)}
+              title={userForm.id ? 'Изменить администратора' : 'Новый администратор'}
+              width={620}
+              footer={<><Button onClick={() => setUserForm(null)}>Отмена</Button><Button variant="primary" onClick={() => saveUser.mutate()} loading={saveUser.isPending}>Сохранить</Button></>}
+            >
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Логин" hint="Латиница, без пробелов">
+                    <Input value={userForm.login} onChange={(event) => setUserForm({ ...userForm, login: event.target.value })} placeholder="admin" autoComplete="off" />
+                  </Field>
+                  <Field label={userForm.id ? 'Новый пароль' : 'Пароль'} hint={userForm.id ? 'Оставьте пустым, чтобы не менять' : 'Минимум 8 символов'}>
+                    <Input type="password" value={userForm.password} onChange={(event) => setUserForm({ ...userForm, password: event.target.value })} autoComplete="new-password" />
+                  </Field>
+                  <Field label="Имя">
+                    <Input value={userForm.display_name} onChange={(event) => setUserForm({ ...userForm, display_name: event.target.value })} placeholder="Администратор" />
+                  </Field>
+                  <Field label="Telegram ID" hint="Необязательно">
+                    <Input value={userForm.tg_id} onChange={(event) => setUserForm({ ...userForm, tg_id: event.target.value })} placeholder="123456789" inputMode="numeric" />
+                  </Field>
+                  <Field label="Роль">
+                    <Select value={userForm.role} onChange={(event) => setUserForm({ ...userForm, role: event.target.value as 'admin' | 'viewer' })}>
+                      <option value="admin">Администратор</option>
+                      <option value="viewer">Наблюдатель</option>
+                    </Select>
+                  </Field>
+                  <label className="flex items-end gap-2 pb-2 text-xs">
+                    <input type="checkbox" checked={userForm.is_active} onChange={(event) => setUserForm({ ...userForm, is_active: event.target.checked })} />
+                    Доступ активен
+                  </label>
+                </div>
+                <Field label="Доступ к чатам" hint="Администратор увидит только отмеченные чаты">
+                  <div className="grid gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--panel-2)] p-3 sm:grid-cols-2">
+                    {chats.length === 0 && <span className="text-xs text-[var(--muted)]">Нет подключённых чатов</span>}
+                    {chats.map((chat) => (
+                      <label key={chat.id} className="flex items-center gap-2 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={userForm.chat_ids.includes(chat.id)}
+                          onChange={(event) => setUserForm({
+                            ...userForm,
+                            chat_ids: event.target.checked
+                              ? [...userForm.chat_ids, chat.id]
+                              : userForm.chat_ids.filter((id) => id !== chat.id),
+                          })}
+                        />
+                        {chat.title}
+                      </label>
+                    ))}
+                  </div>
+                </Field>
+                <div className="text-[10px] leading-relaxed text-[var(--muted)]">
+                  Если не указать логин и пароль, администратор сможет войти только через Telegram по указанному ID.
+                </div>
+              </div>
+            </Modal>
           )}
 
           <Card title="Безопасность" subtitle="Что уже включено">

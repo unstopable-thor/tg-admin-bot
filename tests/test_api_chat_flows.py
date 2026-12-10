@@ -255,3 +255,84 @@ def test_ai_proactive_config_api(seeded_settings: Settings):
             json={"proactive_frequency": "every-minute"},
         )
         assert invalid.status_code == 422
+
+
+def test_owner_creates_admin_and_admin_logs_in(seeded_settings: Settings):
+    with TestClient(create_app(seeded_settings)) as client:
+        owner_login = client.post("/api/v1/auth/login", json={"password": "test-password"})
+        owner_headers = {"X-CSRF-Token": owner_login.json()["csrf_token"]}
+        chat_id = client.get("/api/v1/chats").json()[0]["id"]
+
+        created = client.post(
+            "/api/v1/system/web-users",
+            headers=owner_headers,
+            json={
+                "login": "ivan",
+                "password": "strong-pass-123",
+                "display_name": "Иван",
+                "role": "admin",
+                "chat_ids": [chat_id],
+            },
+        )
+        assert created.status_code == 200
+        admin_id = created.json()["id"]
+        assert created.json()["login"] == "ivan"
+        assert created.json()["chat_ids"] == [chat_id]
+        assert created.json()["has_password"] is True
+
+        users = client.get("/api/v1/system/web-users").json()
+        assert any(item["id"] == admin_id and item["login"] == "ivan" for item in users)
+
+        client.post("/api/v1/auth/logout")
+        admin_login = client.post("/api/v1/auth/login", json={"login": "ivan", "password": "strong-pass-123"})
+        assert admin_login.status_code == 200
+        assert admin_login.json()["user"]["role"] == "admin"
+        assert client.get("/api/v1/chats").json()[0]["id"] == chat_id
+        assert client.get("/api/v1/system/web-users").status_code == 403
+
+        # Owner can disable the admin; active sessions are revoked.
+        client.post("/api/v1/auth/logout")
+        owner_login = client.post("/api/v1/auth/login", json={"password": "test-password"})
+        owner_headers = {"X-CSRF-Token": owner_login.json()["csrf_token"]}
+        assert (
+            client.patch(
+                f"/api/v1/system/web-users/{admin_id}",
+                headers=owner_headers,
+                json={"is_active": False},
+            ).status_code
+            == 200
+        )
+        client.post("/api/v1/auth/logout")
+        assert (
+            client.post(
+                "/api/v1/auth/login", json={"login": "ivan", "password": "strong-pass-123"}
+            ).status_code
+            == 401
+        )
+
+
+def test_owner_user_creation_validation(seeded_settings: Settings):
+    with TestClient(create_app(seeded_settings)) as client:
+        login = client.post("/api/v1/auth/login", json={"password": "test-password"})
+        headers = {"X-CSRF-Token": login.json()["csrf_token"]}
+        base = {"login": "new-admin", "password": "strong-pass-123", "display_name": "New", "role": "admin"}
+
+        assert (
+            client.post(
+                "/api/v1/system/web-users", headers=headers, json={**base, "role": "owner"}
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/api/v1/system/web-users", headers=headers, json={**base, "password": "short"}
+            ).status_code
+            == 422
+        )
+        assert client.post("/api/v1/system/web-users", headers=headers, json=base).status_code == 200
+        assert (
+            client.post(
+                "/api/v1/system/web-users", headers=headers, json={**base, "login": "NEW-ADMIN"}
+            ).status_code
+            == 409
+        )
