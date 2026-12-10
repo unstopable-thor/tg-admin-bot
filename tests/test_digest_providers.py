@@ -101,3 +101,14 @@ async def test_feeds_parse_and_filter(monkeypatch):
     facts = await fetch_feeds(["https://example.com/rss"], kind="moto_news")
     assert facts.kind == "moto_news"
     assert facts.payload["items"][0]["title"] == "Новый мотоцикл"
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_traffic_error_does_not_leak_api_key():
+    respx.get("https://api-maps.yandex.ru/services/traffic-info/2.0/").mock(
+        return_value=httpx.Response(404, text="not found")
+    )
+    with pytest.raises(DigestUnavailable) as error:
+        await fetch_traffic("secret-traffic-key")
+    assert "secret-traffic-key" not in str(error.value)

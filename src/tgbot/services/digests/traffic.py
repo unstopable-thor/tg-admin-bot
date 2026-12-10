@@ -25,7 +25,8 @@ async def fetch_traffic(api_key: str, *, when: datetime | None = None) -> Digest
             response.raise_for_status()
             data = response.json()
     except Exception as exc:  # noqa: BLE001
-        raise DigestUnavailable(f"Yandex Traffic API: {exc}") from exc
+        safe = str(exc).replace(api_key, "***") if api_key else str(exc)
+        raise DigestUnavailable(f"Yandex Traffic API: {safe[:300]}") from exc
 
     traffic = data.get("traffic") or (data.get("result") or {}).get("traffic") or {}
     if not isinstance(traffic, dict):
