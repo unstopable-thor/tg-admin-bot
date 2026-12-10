@@ -461,7 +461,7 @@ const captchaFields: FieldDef[] = [
   { key: 'timeout_seconds', label: 'Таймаут, сек', type: 'int', min: 30, max: 3600 },
   { key: 'attempts', label: 'Попыток', type: 'int', min: 1, max: 10 },
   { key: 'action', label: 'При провале', type: 'select', options: [{ value: 'kick', label: 'Кик' }, { value: 'ban', label: 'Бан' }] },
-  { key: 'mode', label: 'Тип', type: 'select', options: [{ value: 'emoji', label: 'Эмодзи' }, { value: 'math', label: 'Математика' }] },
+  { key: 'mode', label: 'Тип', type: 'select', options: [{ value: 'emoji', label: 'Эмодзи' }, { value: 'math', label: 'Математика' }, { value: 'button', label: 'Кнопка «Я не бот»' }] },
   { key: 'restrict_on_join', label: 'Мут до прохождения', type: 'bool' },
 ]
 

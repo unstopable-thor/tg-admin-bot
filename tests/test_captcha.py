@@ -9,6 +9,7 @@ from aiogram.types import Message
 from tgbot.config import Settings
 from tgbot.db.models import Chat, ChatMember, ChatSettings, User
 from tgbot.services import captcha
+from tgbot.services.captcha import _build_challenge
 
 
 class BotStub:
@@ -87,3 +88,10 @@ async def test_captcha_create_solve_and_wrong_attempt(session, settings: Setting
     assert solved["ok"] is True
     assert challenge.status == "solved"
     assert any("Проверка пройдена" in text for text in bot.edits)
+
+
+def test_human_button_captcha_mode():
+    prompt, options, index = _build_challenge("button")
+    assert "человек" in prompt
+    assert options == ["✅ Я не бот"]
+    assert index == 0

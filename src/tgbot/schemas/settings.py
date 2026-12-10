@@ -82,7 +82,7 @@ class CaptchaConfig(BaseModel):
     timeout_seconds: int = Field(default=300, ge=30, le=3600)
     attempts: int = Field(default=3, ge=1, le=10)
     action: Literal["kick", "ban"] = "kick"
-    mode: Literal["emoji", "math"] = "emoji"
+    mode: Literal["emoji", "math", "button"] = "emoji"
     restrict_on_join: bool = True
 
 

@@ -28,6 +28,8 @@ def build_keyboard(session_id: int, options: list[str]) -> InlineKeyboardMarkup:
 
 
 def _build_challenge(mode: str) -> tuple[str, list[str], int]:
+    if mode == "button":
+        return "Нажмите кнопку ниже, чтобы подтвердить, что вы человек.", ["✅ Я не бот"], 0
     if mode == "math":
         a = secrets.randbelow(8) + 2
         b = secrets.randbelow(8) + 1
