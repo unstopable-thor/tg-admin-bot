@@ -275,7 +275,7 @@ AI_API_KEY=<ключ DeepSeek>
 AI_BASE_URL=https://api.deepseek.com
 AI_MODEL=deepseek-flash
 AI_REASONING_MODEL=deepseek-v4-pro
-AI_VISION_MODEL=
+AI_VISION_MODEL=deepseek-flash
 AI_DAILY_TOKEN_CAP=100000
 
 # --- AI-дайджесты ---
@@ -312,7 +312,7 @@ BACKUP_KEEP=7
 - `OWNER_TELEGRAM_IDS` — один или несколько ID через запятую.
 - `BOT_MODE=webhook` рекомендуется на VPS с доменом. Для polling используйте `BOT_MODE=polling`; публичный URL всё равно нужен для панели и Telegram Login.
 - `AUTO_CREATE_TABLES=false` — в Docker схема создаётся миграциями.
-- `AI_VISION_MODEL` оставьте пустым, если у провайдера нет vision-модели: иначе Vision просто не включится.
+- `AI_VISION_MODEL=deepseek-flash` включает Vision; если у провайдера нет vision-модели, оставьте поле пустым.
 - Для RAG нужен образ, собранный с `INSTALL_RAG=true` (так задано в `docker-compose.yml`).
 
 ### 5.3. Хэш пароля
@@ -591,7 +591,7 @@ RAG_ENABLED=true
 
 ### Vision
 
-Vision работает только с моделью, поддерживающей изображения. Если у провайдера её нет, оставьте `AI_VISION_MODEL` пустым — переключатель Vision будет недоступен.
+Vision работает с моделью, поддерживающей изображения. Для DeepSeek используется `deepseek-flash`; если у провайдера её нет, оставьте `AI_VISION_MODEL` пустым — переключатель Vision будет недоступен.
 
 ---
 
