@@ -26,6 +26,7 @@ from tgbot.services import activity, gamification, rewards
 from tgbot.services.common import merged_config
 from tgbot.services.ranks import rank_label, top_members
 from tgbot.utils.mentions import user_mention
+from tgbot.utils.text import escape_html
 from tgbot.utils.time import now_utc
 
 router = Router(name="ranks")
@@ -41,10 +42,10 @@ async def _member_card(session: AsyncSession, chat: Chat, user: User, member: Ch
             )
         )
     ).scalar_one()
-    title = f"\n🏷 {member.custom_title}" if member.custom_title else ""
+    title = f"\n🏷 {escape_html(member.custom_title)}" if member.custom_title else ""
     return (
-        f"👤 <b>{user.display_name}</b>{title}\n"
-        f"🎖 Ранг: {rank_label(rank)}\n"
+        f"👤 <b>{escape_html(user.display_name)}</b>{title}\n"
+        f"🎖 Ранг: {escape_html(rank_label(rank))}\n"
         f"⭐ Очки: <b>{member.points}</b>\n"
         f"❤️ Репутация: {member.reputation}\n"
         f"🔥 Серия: {streak.current_days if streak else 0} дн. "
@@ -96,9 +97,9 @@ async def cmd_rank(
             .limit(1)
         )
     ).scalar_one_or_none()
-    text = f"🎖 {user.display_name}: {rank_label(rank)} — {member.points} очков."
+    text = f"🎖 {escape_html(user.display_name)}: {escape_html(rank_label(rank))} — {member.points} очков."
     if next_rank:
-        text += f"\nДо ранга «{next_rank.name}»: {next_rank.min_points - member.points}."
+        text += f"\nДо ранга «{escape_html(next_rank.name)}»: {next_rank.min_points - member.points}."
     await message.reply(text)
 
 
@@ -141,7 +142,7 @@ async def cmd_stats(message: Message, session: AsyncSession, chat: Chat | None) 
     today = await activity.activity_totals(session, chat.id, days=1)
     week = await activity.activity_totals(session, chat.id, days=7)
     await message.reply(
-        f"📊 <b>{chat.title}</b>\n"
+        f"📊 <b>{escape_html(chat.title)}</b>\n"
         f"👥 Участников в базе: {members}\n"
         f"💬 Сегодня: {today['messages']} сообщений, {today['active_users']} активных\n"
         f"📈 За 7 дней: {week['messages']} сообщений, {week['active_users']} активных"
@@ -167,10 +168,13 @@ async def cmd_achievements(
             )
         ).all()
     }
-    lines = [f"🏅 Достижения {user.display_name}:"]
+    lines = [f"🏅 Достижения {escape_html(user.display_name)}:"]
     for achievement in all_defs:
         mark = "✅" if achievement.id in unlocked else "🔒"
-        lines.append(f"{mark} {achievement.icon} {achievement.name} — {achievement.description}")
+        lines.append(
+            f"{mark} {escape_html(achievement.icon)} {escape_html(achievement.name)} — "
+            f"{escape_html(achievement.description)}"
+        )
     await message.reply("\n".join(lines[:40]))
 
 
@@ -211,7 +215,7 @@ async def cmd_season(message: Message, session: AsyncSession, chat: Chat | None)
             .limit(10)
         )
     ).all()
-    lines = [f"🏁 Сезон «{season.name}» — до {season.ends_at:%d.%m.%Y}"]
+    lines = [f"🏁 Сезон «{escape_html(season.name)}» — до {season.ends_at:%d.%m.%Y}"]
     for index, (score, user) in enumerate(rows, start=1):
         lines.append(f"{index}. {user_mention(user)} — {score.points}")
     if not rows:
@@ -240,8 +244,8 @@ async def cmd_shop(
     lines = [f"🛍 Магазин наград (у вас {member.points} очков):"]
     for item in items:
         stock = f", осталось {item.stock}" if item.stock is not None else ""
-        lines.append(f"#{item.id} — {item.title}: {item.cost_points} очков{stock}")
-    lines.append("Купить: /redeem <номер>")
+        lines.append(f"#{item.id} — {escape_html(item.title)}: {item.cost_points} очков{stock}")
+    lines.append("Купить: /redeem &lt;номер&gt;")
     await message.reply("\n".join(lines))
 
 
@@ -272,7 +276,9 @@ async def cmd_redeem(
         }
         await message.reply(reasons.get(result["reason"], "Не удалось."))
         return
-    await message.reply(f"✅ Заявка на «{reward.title}» создана. Ожидайте подтверждения администратора.")
+    await message.reply(
+        f"✅ Заявка на «{escape_html(reward.title)}» создана. Ожидайте подтверждения администратора."
+    )
 
 
 @router.message(Command("rep"))
@@ -307,4 +313,4 @@ async def cmd_rep(
         }
         await message.reply(reasons.get(result["reason"], "Не удалось."))
         return
-    await message.reply(f"❤️ Репутация {target.first_name}: {result['score']}")
+    await message.reply(f"❤️ Репутация {escape_html(target.first_name)}: {result['score']}")

@@ -127,7 +127,7 @@ async def _generate(
         await message.reply("⏳ Дневной лимит AI для этого чата исчерпан. Попробуйте завтра.")
         return
     except AIUnavailable as exc:
-        await message.reply(f"🤖 AI недоступен: {exc}")
+        await message.reply(f"🤖 AI недоступен: {exc}", parse_mode=None)
         return
     except Exception:
         await message.reply("🤖 Не удалось получить ответ. Попробуйте позже.")
@@ -176,7 +176,7 @@ async def cmd_ai(
     if not prompt and message.reply_to_message:
         prompt = message_text(message.reply_to_message)
     if not prompt:
-        await message.reply("Напишите вопрос: /ai <вопрос>")
+        await message.reply("Напишите вопрос: /ai &lt;вопрос&gt;")
         return
     if message.chat.type == "private":
         await _store_private_message(session, chat, user, message, prompt)
@@ -211,7 +211,7 @@ async def cmd_summary(
     try:
         result = await ctx.ai.summarize(session, chat, chat_settings, limit=limit)
     except (AIUnavailable, BudgetExceeded) as exc:
-        await message.reply(f"🤖 {exc}")
+        await message.reply(f"🤖 {exc}", parse_mode=None)
         return
     await _send_long(message, result.text)
 

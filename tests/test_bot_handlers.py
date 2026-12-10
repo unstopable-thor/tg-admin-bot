@@ -6,9 +6,11 @@ import pytest
 from aiogram.types import Chat, Message
 from aiogram.types import User as TgUser
 
+from tgbot.bot.handlers.ai import cmd_ai
 from tgbot.bot.handlers.common import cmd_help, cmd_id, cmd_start
 from tgbot.config import Settings
-from tgbot.db.models import User
+from tgbot.db.models import Chat as DbChat
+from tgbot.db.models import ChatSettings, User
 
 
 class StubBot:
@@ -69,3 +71,21 @@ async def test_help_and_id(settings: Settings):
     assert len(bot.calls) == 2
     assert "10" in bot.calls[1].text
     assert "<code>" in bot.calls[1].text
+
+
+@pytest.mark.asyncio
+async def test_ai_usage_hint_is_html_escaped(settings: Settings):
+    bot = StubBot()
+    message = make_message(chat_type="supergroup", text="/ai").as_(bot)
+    app_settings = Settings(
+        _env_file=None,
+        data_dir=".tmp/ai-hint",
+        ai_enabled=True,
+        ai_api_key="test-key",
+        rag_enabled=False,
+    )
+    chat = DbChat(id=1, tg_id=-1001, type="supergroup", title="Test")
+    chat_settings = ChatSettings(chat_id=1, ai={"enabled": True})
+    await cmd_ai(message, bot, None, None, app_settings, chat, chat_settings, User(id=1, tg_id=10))
+    assert len(bot.calls) == 1
+    assert "&lt;вопрос&gt;" in bot.calls[0].text

@@ -109,15 +109,17 @@ async def test_dispatcher_start_help_and_id(database, session, settings: Setting
         await dispatcher.feed_update(bot, make_update(2, "/help"))
         await dispatcher.feed_update(bot, make_update(3, "/id"))
         await dispatcher.feed_update(bot, make_update(4, "/ai привет"))
+        await dispatcher.feed_update(bot, make_update(5, "/ai"))
         await dispatcher.feed_update(bot, Update(update_id=20, chat_member=updated))
     finally:
         await bot.session.close()
 
     sent = [call for call in fake.calls if isinstance(call, SendMessage)]
-    assert len(sent) == 5
+    assert len(sent) == 6
     assert sent[0].reply_markup is not None
     assert "/ai" in sent[1].text
     assert "<code>10</code>" in sent[2].text
     assert "AI не настроен" in sent[3].text
-    assert "Newbie" in sent[4].text
-    assert "Join Test" in sent[4].text
+    assert "AI не настроен" in sent[4].text
+    assert "Newbie" in sent[5].text
+    assert "Join Test" in sent[5].text

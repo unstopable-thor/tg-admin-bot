@@ -11,6 +11,7 @@ from tgbot.db.models import Chat, ChatSettings, User
 from tgbot.services import tagging
 from tgbot.services.jobs import create_job
 from tgbot.services.permissions import can_tag
+from tgbot.utils.text import escape_html
 
 router = Router(name="tagging")
 
@@ -147,7 +148,7 @@ async def cmd_selected(
         if not users:
             await message.reply("Список выбранных пуст. Отметьте участников через /select.")
             return
-        names = ", ".join(user.display_name for user in users[:50])
+        names = ", ".join(escape_html(user.display_name) for user in users[:50])
         await message.reply(f"Выбрано ({len(users)}): {names}")
         return
     await _run_tag(
@@ -187,7 +188,7 @@ async def cmd_select(
         return
     selected = await tagging.toggle_selection(session, chat.id, target_user.id, selected_by_user_id=user.id)
     await message.reply(
-        f"{'✅ Добавлен в выбранные' if selected else '➖ Убран из выбранных'}: {target_user.display_name}"
+        f"{'✅ Добавлен в выбранные' if selected else '➖ Убран из выбранных'}: {escape_html(target_user.display_name)}"
     )
 
 

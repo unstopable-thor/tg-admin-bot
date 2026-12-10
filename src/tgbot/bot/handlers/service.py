@@ -18,6 +18,7 @@ from tgbot.services.common import (
 from tgbot.services.permissions import bot_chat_admin
 from tgbot.services.seed import seed_chat
 from tgbot.services.welcome import send_welcome
+from tgbot.utils.text import escape_html
 
 router = Router(name="service")
 
@@ -63,7 +64,7 @@ async def on_my_chat_member(
         try:
             await bot.send_message(
                 owner_id,
-                f"✅ Бот добавлен в чат «{chat.title}».\n"
+                f"✅ Бот добавлен в чат «{escape_html(chat.title)}».\n"
                 f"Панель: {app_settings.web_public_url.rstrip('/')}/chats/{chat.id}",
             )
         except Exception:

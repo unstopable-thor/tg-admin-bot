@@ -16,6 +16,7 @@ from tgbot.bot.middlewares import (
 )
 from tgbot.config import Settings
 from tgbot.context import AppContext
+from tgbot.utils.text import escape_html
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ def create_dispatcher(ctx: AppContext) -> Dispatcher:
                 if bot is not None:
                     await bot.send_message(
                         ctx.settings.owners[0],
-                        f"⚠️ Ошибка в боте:\n<code>{str(event.exception)[:800]}</code>",
+                        f"⚠️ Ошибка в боте:\n<code>{escape_html(str(event.exception)[:800])}</code>",
                     )
             except Exception:
                 pass

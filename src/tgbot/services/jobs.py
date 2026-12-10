@@ -225,5 +225,9 @@ async def _run_digest_job(
         result = await ai.summarize(session, chat, settings, limit=int((job.payload or {}).get("limit", 100)))
     except AIUnavailable:
         raise
-    await bot.send_message(chat.tg_id, result.text[:4096])
+    text = result.text.strip()
+    if not text:
+        await _progress(session, job, 1, 1, event_sink)
+        return
+    await bot.send_message(chat.tg_id, text[:4096], parse_mode=None)
     await _progress(session, job, 1, 1, event_sink)
